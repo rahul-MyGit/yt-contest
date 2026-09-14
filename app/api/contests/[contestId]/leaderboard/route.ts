@@ -42,7 +42,7 @@ export async function GET(
       .where(and(eq(attempts.userId, session.user.id), eq(attempts.contestId, contestId)))
       .limit(1);
     if (attempt) {
-      const rank = await redis.zrank(keys.leaderboard(contestId), attempt.id);
+      const rank = await redis.zrevrank(keys.leaderboard(contestId), attempt.id);
       currentParticipantRank = typeof rank === "number" ? rank + 1 : null;
     }
   }
