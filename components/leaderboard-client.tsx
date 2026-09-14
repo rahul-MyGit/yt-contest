@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { formatDuration } from "@/lib/format";
 
 type Row = {
   rank: number;
@@ -96,7 +97,7 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
                     <td>{row.wrongCount}</td>
                     <td>{row.completedBlocks}/5</td>
                     <td>{row.status}</td>
-                    <td>{Math.floor(row.durationSeconds / 60)}m {row.durationSeconds % 60}s</td>
+                    <td>{formatDuration(row.durationSeconds)}</td>
                   </tr>
                 ))}
               </tbody>
