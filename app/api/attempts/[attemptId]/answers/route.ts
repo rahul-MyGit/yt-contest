@@ -5,6 +5,7 @@ import { readAttemptState } from "@/lib/contest/redis-state";
 import { saveAnswerAtomically } from "@/lib/contest/answer-flow";
 import { blockJobPublisher } from "@/lib/contest/queue";
 import { rateLimit } from "@/lib/contest/rate-limit";
+import { finalizeExpiredAttempt } from "@/lib/contest/grading";
 
 export async function POST(
   request: Request,
@@ -17,7 +18,10 @@ export async function POST(
     return jsonError("Too many requests.", 429, "RATE_LIMITED");
   }
   const deadlineError = verifyDeadline(result.attempt.startedAt, result.attempt.expiresAt);
-  if (deadlineError) return deadlineError;
+  if (deadlineError) {
+    await finalizeExpiredAttempt(attemptId);
+    return deadlineError;
+  }
   const parsed = answerInputSchema.safeParse(await request.json());
   if (!parsed.success) return jsonError("Invalid answer payload.");
   const state = await readAttemptState(attemptId);

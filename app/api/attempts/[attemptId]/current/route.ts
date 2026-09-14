@@ -1,6 +1,7 @@
 import { getQuestionByIndex, publicQuestion } from "@/data/questions";
 import { requireOwnedAttempt, verifyDeadline } from "@/lib/api/authz";
 import { readAttemptState } from "@/lib/contest/redis-state";
+import { finalizeExpiredAttempt } from "@/lib/contest/grading";
 
 export async function GET(
   _request: Request,
@@ -13,7 +14,10 @@ export async function GET(
     result.attempt.status === "ANSWERING"
       ? verifyDeadline(result.attempt.startedAt, result.attempt.expiresAt)
       : null;
-  if (deadlineError) return deadlineError;
+  if (deadlineError) {
+    await finalizeExpiredAttempt(attemptId);
+    return deadlineError;
+  }
   const state = await readAttemptState(attemptId);
   const index = state?.currentQuestionIndex ?? result.attempt.currentQuestionIndex;
   const question = getQuestionByIndex(index);

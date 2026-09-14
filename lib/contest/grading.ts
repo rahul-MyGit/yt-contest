@@ -182,3 +182,35 @@ export async function synchronizeRedisAfterCommit(
     status: attempt.status
   });
 }
+
+export async function finalizeExpiredAttempt(attemptId: string) {
+  const [attempt] = await db
+    .select()
+    .from(attempts)
+    .where(eq(attempts.id, attemptId))
+    .limit(1);
+  if (!attempt) throw new Error("Attempt not found.");
+  if (attempt.status === "COMPLETED" || attempt.status === "EXPIRED") {
+    await synchronizeRedisAfterCommit(attemptId, Math.max(1, attempt.completedBlocks));
+    return;
+  }
+  const currentBlock = Math.min(5, Math.floor(attempt.currentQuestionIndex / 12) + 1);
+  for (let block = attempt.completedBlocks + 1; block <= currentBlock; block += 1) {
+    await evaluateBlock({ attemptId, blockNumber: block });
+  }
+  const [fresh] = await db
+    .select()
+    .from(attempts)
+    .where(eq(attempts.id, attemptId))
+    .limit(1);
+  if (!fresh) return;
+  await db
+    .update(attempts)
+    .set({
+      status: "EXPIRED",
+      completedAt: fresh.completedAt ?? fresh.expiresAt,
+      updatedAt: new Date()
+    })
+    .where(eq(attempts.id, attemptId));
+  await synchronizeRedisAfterCommit(attemptId, Math.max(1, currentBlock));
+}
