@@ -110,3 +110,18 @@ export function ownsAttempt(
 ) {
   return Boolean(sessionUserId && attemptUserId === sessionUserId);
 }
+
+export function resolveAttemptPresentation(input: {
+  dbCurrentQuestionIndex: number;
+  dbStatus: "ANSWERING" | "GRADING" | "COMPLETED" | "EXPIRED";
+  liveState: {
+    currentQuestionIndex: number;
+    status: "ANSWERING" | "GRADING" | "COMPLETED" | "EXPIRED";
+  } | null;
+}) {
+  return {
+    currentQuestionIndex:
+      input.liveState?.currentQuestionIndex ?? input.dbCurrentQuestionIndex,
+    status: input.liveState?.status ?? input.dbStatus
+  };
+}

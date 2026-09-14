@@ -276,7 +276,7 @@ function ContestIntro({
             ) : (
               <CheckCircle2 className="h-4 w-4" />
             )}
-            Start Contest
+            Start or Resume Contest
           </Button>
         </CardContent>
       </Card>

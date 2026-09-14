@@ -10,6 +10,7 @@ import {
   readAttemptState
 } from "@/lib/contest/redis-state";
 import { updateLeaderboard } from "@/lib/contest/leaderboard";
+import { resolveAttemptPresentation } from "@/lib/contest/pure";
 
 export async function POST() {
   const authResult = await requireUser();
@@ -65,6 +66,16 @@ export async function POST() {
       expiresAt: attempt.expiresAt.toISOString()
     });
   }
+  const presentation = resolveAttemptPresentation({
+    dbCurrentQuestionIndex: attempt.currentQuestionIndex,
+    dbStatus: attempt.status,
+    liveState: existingState
+      ? {
+          currentQuestionIndex: existingState.currentQuestionIndex,
+          status: existingState.status
+        }
+      : null
+  });
   await updateLeaderboard({
     contestId: attempt.contestId,
     attemptId: attempt.id,
@@ -76,10 +87,10 @@ export async function POST() {
     completedAt: attempt.completedAt,
     status: attempt.status
   });
-  const question = getQuestionByIndex(attempt.currentQuestionIndex);
+  const question = getQuestionByIndex(presentation.currentQuestionIndex);
   return Response.json({
     attemptId: attempt.id,
-    status: attempt.status,
+    status: presentation.status,
     startedAt: attempt.startedAt,
     expiresAt: attempt.expiresAt,
     currentQuestion: question ? publicQuestion(question) : null
