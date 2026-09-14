@@ -8,4 +8,13 @@ describe("client question serialization", () => {
     expect(serialized).not.toHaveProperty("gradingRubric");
     expect(serialized).not.toHaveProperty("explanation");
   });
+
+  it("strips private fields for every seeded question", () => {
+    for (const question of questions) {
+      const serialized = publicQuestion(question);
+      expect(Object.keys(serialized)).not.toContain("correctOptionId");
+      expect(Object.keys(serialized)).not.toContain("gradingRubric");
+      expect(Object.keys(serialized)).not.toContain("explanation");
+    }
+  });
 });
