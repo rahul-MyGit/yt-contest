@@ -2,6 +2,7 @@ import { send } from "@vercel/queue";
 import { env } from "@/lib/env";
 import { redis } from "@/lib/redis";
 import { keys } from "@/lib/contest/redis-keys";
+import { evaluateBlock } from "@/lib/contest/grading";
 
 export interface BlockJobPublisher {
   publish(input: { attemptId: string; blockNumber: number }): Promise<void>;
@@ -24,4 +25,18 @@ export class VercelBlockJobPublisher implements BlockJobPublisher {
   }
 }
 
-export const blockJobPublisher: BlockJobPublisher = new VercelBlockJobPublisher();
+export class SynchronousDevelopmentPublisher implements BlockJobPublisher {
+  async publish(input: { attemptId: string; blockNumber: number }) {
+    const claimed = await redis.set(keys.queued(input.attemptId, input.blockNumber), "1", {
+      nx: true,
+      ex: 60 * 60 * 24
+    });
+    if (!claimed) return;
+    await evaluateBlock(input);
+  }
+}
+
+export const blockJobPublisher: BlockJobPublisher =
+  env.NODE_ENV === "development"
+    ? new SynchronousDevelopmentPublisher()
+    : new VercelBlockJobPublisher();
