@@ -1,8 +1,11 @@
-import { handleCallback } from "@vercel/queue";
+import { QueueClient } from "@vercel/queue";
 import { queueMessageSchema } from "@/lib/contest/types";
 import { evaluateBlock } from "@/lib/contest/grading";
+import { env } from "@/lib/env";
 
-export const POST = handleCallback(
+const queue = new QueueClient({ region: env.QUEUE_REGION });
+
+const queueHandler = queue.handleCallback(
   async (message) => {
     const parsed = queueMessageSchema.parse(message);
     await evaluateBlock(parsed);
@@ -17,3 +20,7 @@ export const POST = handleCallback(
     }
   }
 );
+
+export async function POST(request: Request) {
+  return queueHandler(request);
+}

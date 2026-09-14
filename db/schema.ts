@@ -137,7 +137,10 @@ export const questions = pgTable(
       table.contestId,
       table.order
     ),
-    blockIdx: index("questions_block_idx").on(table.contestId, table.blockNumber)
+    blockIdx: index("questions_block_idx").on(
+      table.contestId,
+      table.blockNumber
+    )
   })
 );
 
@@ -157,7 +160,9 @@ export const attempts = pgTable(
     expiresAt: timestamp("expires_at", { mode: "date" }).notNull(),
     completedAt: timestamp("completed_at", { mode: "date" }),
     status: attemptStatusEnum("status").default("ANSWERING").notNull(),
-    currentQuestionIndex: integer("current_question_index").default(0).notNull(),
+    currentQuestionIndex: integer("current_question_index")
+      .default(0)
+      .notNull(),
     completedBlocks: integer("completed_blocks").default(0).notNull(),
     correctCount: integer("correct_count").default(0).notNull(),
     wrongCount: integer("wrong_count").default(0).notNull(),

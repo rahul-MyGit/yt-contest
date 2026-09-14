@@ -1,11 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import {
-  attempts,
-  blockResults,
-  submissions,
-  users
-} from "@/db/schema";
+import { attempts, blockResults, submissions, users } from "@/db/schema";
 import { getBlockQuestions } from "@/data/questions";
 import { redis } from "@/lib/redis";
 import { keys } from "@/lib/contest/redis-keys";
@@ -13,7 +8,10 @@ import { gradeSubjectiveWithOpenRouter } from "@/lib/contest/openrouter";
 import { updateLeaderboard } from "@/lib/contest/leaderboard";
 import { nextIndexAfterCompletedBlock } from "@/lib/contest/rules";
 
-export async function evaluateBlock(input: { attemptId: string; blockNumber: number }) {
+export async function evaluateBlock(input: {
+  attemptId: string;
+  blockNumber: number;
+}) {
   const [attempt] = await db
     .select()
     .from(attempts)
@@ -36,7 +34,10 @@ export async function evaluateBlock(input: { attemptId: string; blockNumber: num
     return { alreadyCommitted: true };
   }
 
-  await redis.set(keys.blockStatus(input.attemptId, input.blockNumber), "PROCESSING");
+  await redis.set(
+    keys.blockStatus(input.attemptId, input.blockNumber),
+    "PROCESSING"
+  );
   const blockQuestions = getBlockQuestions(input.blockNumber);
   const answerMap =
     (await redis.hgetall<Record<string, string>>(
@@ -46,7 +47,9 @@ export async function evaluateBlock(input: { attemptId: string; blockNumber: num
     (await redis.hgetall<Record<string, string>>(
       keys.timestamps(input.attemptId, input.blockNumber)
     )) ?? {};
-  const subjectiveQuestions = blockQuestions.filter((question) => question.type === "SUBJECTIVE");
+  const subjectiveQuestions = blockQuestions.filter(
+    (question) => question.type === "SUBJECTIVE"
+  );
   const subjectiveResults = await gradeSubjectiveWithOpenRouter({
     questions: subjectiveQuestions,
     answers: subjectiveQuestions.map((question) => ({
@@ -54,7 +57,9 @@ export async function evaluateBlock(input: { attemptId: string; blockNumber: num
       answer: answerMap[question.id] ?? ""
     }))
   });
-  const subjectiveById = new Map(subjectiveResults.map((result) => [result.questionId, result]));
+  const subjectiveById = new Map(
+    subjectiveResults.map((result) => [result.questionId, result])
+  );
   const evaluatedAt = new Date();
   let mcqCorrect = 0;
   let mcqWrong = 0;
@@ -84,13 +89,13 @@ export async function evaluateBlock(input: { attemptId: string; blockNumber: num
       contestId: attempt.contestId,
       questionId: question.id,
       blockNumber: input.blockNumber,
-      selectedOptionId: question.type === "MCQ" ? answer ?? null : null,
-      answerText: question.type === "SUBJECTIVE" ? answer ?? "" : null,
+      selectedOptionId: question.type === "MCQ" ? (answer ?? null) : null,
+      answerText: question.type === "SUBJECTIVE" ? (answer ?? "") : null,
       isCorrect,
       gradingStatus: isCorrect ? "CORRECT" : "WRONG",
       gradingFeedback:
         question.type === "SUBJECTIVE"
-          ? subjectiveResult?.feedback ?? "No answer submitted."
+          ? (subjectiveResult?.feedback ?? "No answer submitted.")
           : question.explanation,
       submittedAt,
       evaluatedAt
@@ -125,7 +130,9 @@ export async function evaluateBlock(input: { attemptId: string; blockNumber: num
         correctCount: attempt.correctCount + totalCorrect,
         wrongCount: attempt.wrongCount + totalWrong,
         completedBlocks: completed,
-        currentQuestionIndex: finalBlock ? 60 : nextIndexAfterCompletedBlock(input.blockNumber),
+        currentQuestionIndex: finalBlock
+          ? 60
+          : nextIndexAfterCompletedBlock(input.blockNumber),
         status: finalBlock ? "COMPLETED" : "ANSWERING",
         completedAt: finalBlock ? evaluatedAt : null,
         updatedAt: evaluatedAt
@@ -163,7 +170,10 @@ export async function synchronizeRedisAfterCommit(
   if (!attempt) throw new Error("Attempt not found after commit.");
   await redis.hset(keys.state(attemptId), {
     currentQuestionIndex: attempt.currentQuestionIndex,
-    currentBlock: Math.min(5, Math.floor(attempt.currentQuestionIndex / 12) + 1),
+    currentBlock: Math.min(
+      5,
+      Math.floor(attempt.currentQuestionIndex / 12) + 1
+    ),
     completedBlocks: attempt.completedBlocks,
     status: attempt.status,
     startedAt: attempt.startedAt.toISOString(),
@@ -191,11 +201,21 @@ export async function finalizeExpiredAttempt(attemptId: string) {
     .limit(1);
   if (!attempt) throw new Error("Attempt not found.");
   if (attempt.status === "COMPLETED" || attempt.status === "EXPIRED") {
-    await synchronizeRedisAfterCommit(attemptId, Math.max(1, attempt.completedBlocks));
+    await synchronizeRedisAfterCommit(
+      attemptId,
+      Math.max(1, attempt.completedBlocks)
+    );
     return;
   }
-  const currentBlock = Math.min(5, Math.floor(attempt.currentQuestionIndex / 12) + 1);
-  for (let block = attempt.completedBlocks + 1; block <= currentBlock; block += 1) {
+  const currentBlock = Math.min(
+    5,
+    Math.floor(attempt.currentQuestionIndex / 12) + 1
+  );
+  for (
+    let block = attempt.completedBlocks + 1;
+    block <= currentBlock;
+    block += 1
+  ) {
     await evaluateBlock({ attemptId, blockNumber: block });
   }
   const [fresh] = await db

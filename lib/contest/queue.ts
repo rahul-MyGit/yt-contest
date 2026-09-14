@@ -1,4 +1,4 @@
-import { send } from "@vercel/queue";
+import { QueueClient } from "@vercel/queue";
 import { env } from "@/lib/env";
 import { redis } from "@/lib/redis";
 import { keys } from "@/lib/contest/redis-keys";
@@ -11,26 +11,37 @@ export interface BlockJobPublisher {
 export class VercelBlockJobPublisher implements BlockJobPublisher {
   async publish(input: { attemptId: string; blockNumber: number }) {
     const idempotencyKey = `evaluate:${input.attemptId}:${input.blockNumber}`;
-    const claimed = await redis.set(keys.queued(input.attemptId, input.blockNumber), "1", {
-      nx: true,
-      ex: 60 * 60 * 24
-    });
+    const claimed = await redis.set(
+      keys.queued(input.attemptId, input.blockNumber),
+      "1",
+      {
+        nx: true,
+        ex: 60 * 60 * 24
+      }
+    );
     if (!claimed) return;
-    await redis.set(keys.blockStatus(input.attemptId, input.blockNumber), "QUEUED");
-    await send(env.EVALUATE_BLOCK_TOPIC, input, {
+    await redis.set(
+      keys.blockStatus(input.attemptId, input.blockNumber),
+      "QUEUED"
+    );
+    const queue = new QueueClient({ region: env.QUEUE_REGION });
+    await queue.send(env.EVALUATE_BLOCK_TOPIC, input, {
       idempotencyKey,
-      retentionSeconds: 60 * 60 * 24,
-      region: env.QUEUE_REGION
+      retentionSeconds: 60 * 60 * 24
     });
   }
 }
 
 export class SynchronousDevelopmentPublisher implements BlockJobPublisher {
   async publish(input: { attemptId: string; blockNumber: number }) {
-    const claimed = await redis.set(keys.queued(input.attemptId, input.blockNumber), "1", {
-      nx: true,
-      ex: 60 * 60 * 24
-    });
+    const claimed = await redis.set(
+      keys.queued(input.attemptId, input.blockNumber),
+      "1",
+      {
+        nx: true,
+        ex: 60 * 60 * 24
+      }
+    );
     if (!claimed) return;
     await evaluateBlock(input);
   }

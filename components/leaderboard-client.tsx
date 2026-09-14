@@ -28,7 +28,9 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
   async function refresh() {
     setLoading(true);
     setError("");
-    const response = await fetch(`/api/contests/${contestId}/leaderboard?page=1&limit=50`);
+    const response = await fetch(
+      `/api/contests/${contestId}/leaderboard?page=1&limit=50`
+    );
     const body = await response.json();
     setLoading(false);
     if (!response.ok) {
@@ -46,17 +48,35 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">Leaderboard</h1>
-          <p className="text-muted-foreground">Unified ranking for all participants.</p>
+          <p className="text-muted-foreground">
+            Unified ranking for all participants.
+          </p>
         </div>
         <Button onClick={refresh} disabled={loading}>
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </Button>
       </div>
-      {refreshedAt ? <p className="text-sm text-muted-foreground">Last refreshed {refreshedAt}. Your rank: {rank ?? "not ranked yet"}</p> : null}
-      {error ? <p className="rounded-md border border-red-400/40 bg-red-950/30 p-4 text-red-200">{error}</p> : null}
-      {loading && rows.length === 0 ? <div className="h-48 animate-pulse rounded-lg bg-secondary" /> : null}
-      {!loading && rows.length === 0 ? <Card><CardContent className="pt-6 text-muted-foreground">No leaderboard entries yet.</CardContent></Card> : null}
+      {refreshedAt ? (
+        <p className="text-sm text-muted-foreground">
+          Last refreshed {refreshedAt}. Your rank: {rank ?? "not ranked yet"}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="rounded-md border border-red-400/40 bg-red-950/30 p-4 text-red-200">
+          {error}
+        </p>
+      ) : null}
+      {loading && rows.length === 0 ? (
+        <div className="h-48 animate-pulse rounded-lg bg-secondary" />
+      ) : null}
+      {!loading && rows.length === 0 ? (
+        <Card>
+          <CardContent className="pt-6 text-muted-foreground">
+            No leaderboard entries yet.
+          </CardContent>
+        </Card>
+      ) : null}
       {podium.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-3">
           {podium.map((row) => (
@@ -67,7 +87,10 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
               </CardHeader>
               <CardContent>
                 <p>{row.correctCount} correct</p>
-                <Progress value={(row.completedBlocks / 5) * 100} className="mt-3" />
+                <Progress
+                  value={(row.completedBlocks / 5) * 100}
+                  className="mt-3"
+                />
               </CardContent>
             </Card>
           ))}
@@ -90,7 +113,10 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.attemptId} className={row.rank === rank ? "bg-primary/10" : ""}>
+                  <tr
+                    key={row.attemptId}
+                    className={row.rank === rank ? "bg-primary/10" : ""}
+                  >
                     <td className="py-3">{row.rank}</td>
                     <td>{row.username}</td>
                     <td>{row.correctCount}</td>

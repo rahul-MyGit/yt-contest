@@ -11,12 +11,17 @@ export async function initializeAttemptState(
 ) {
   await redis.hset(keys.state(attemptId), state);
   for (let block = 1; block <= 5; block += 1) {
-    await redis.set(keys.blockStatus(attemptId, block), block === 1 ? "COLLECTING" : "QUEUED");
+    await redis.set(
+      keys.blockStatus(attemptId, block),
+      block === 1 ? "COLLECTING" : "QUEUED"
+    );
   }
 }
 
 export async function readAttemptState(attemptId: string) {
-  const raw = await redis.hgetall<Record<string, unknown>>(keys.state(attemptId));
+  const raw = await redis.hgetall<Record<string, unknown>>(
+    keys.state(attemptId)
+  );
   if (!raw || Object.keys(raw).length === 0) return null;
   return redisAttemptStateSchema.parse(raw);
 }

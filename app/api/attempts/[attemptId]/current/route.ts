@@ -19,7 +19,8 @@ export async function GET(
     return deadlineError;
   }
   const state = await readAttemptState(attemptId);
-  const index = state?.currentQuestionIndex ?? result.attempt.currentQuestionIndex;
+  const index =
+    state?.currentQuestionIndex ?? result.attempt.currentQuestionIndex;
   const question = getQuestionByIndex(index);
   return Response.json({
     attemptId,

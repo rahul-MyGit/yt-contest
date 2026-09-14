@@ -1,10 +1,19 @@
 import * as ProgressPrimitive from "@radix-ui/react-progress";
 import { cn } from "@/lib/utils";
 
-export function Progress({ value, className }: { value: number; className?: string }) {
+export function Progress({
+  value,
+  className
+}: {
+  value: number;
+  className?: string;
+}) {
   return (
     <ProgressPrimitive.Root
-      className={cn("relative h-2 w-full overflow-hidden rounded-full bg-secondary", className)}
+      className={cn(
+        "relative h-2 w-full overflow-hidden rounded-full bg-secondary",
+        className
+      )}
       value={value}
     >
       <ProgressPrimitive.Indicator

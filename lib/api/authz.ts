@@ -23,7 +23,9 @@ export async function requireOwnedAttempt(attemptId: string) {
   const [attempt] = await db
     .select()
     .from(attempts)
-    .where(and(eq(attempts.id, attemptId), eq(attempts.userId, authResult.user.id)))
+    .where(
+      and(eq(attempts.id, attemptId), eq(attempts.userId, authResult.user.id))
+    )
     .limit(1);
   if (!attempt) {
     return {

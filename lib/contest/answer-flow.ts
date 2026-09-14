@@ -54,7 +54,10 @@ export async function saveAnswerAtomically(input: {
 }): Promise<SaveAnswerResult> {
   const expected = getQuestionByIndex(input.state.currentQuestionIndex);
   if (!expected || expected.id !== input.questionId) {
-    return { kind: "INVALID_STATE", message: "Question is not currently unlocked." } satisfies SaveAnswerResult;
+    return {
+      kind: "INVALID_STATE",
+      message: "Question is not currently unlocked."
+    } satisfies SaveAnswerResult;
   }
   const blockNumber = blockForQuestionIndex(input.state.currentQuestionIndex);
   const completedBlock = isBlockEndIndex(input.state.currentQuestionIndex)
@@ -64,7 +67,9 @@ export async function saveAnswerAtomically(input: {
     ? input.state.currentQuestionIndex
     : input.state.currentQuestionIndex + 1;
   const nextStatus = completedBlock ? "GRADING" : "ANSWERING";
-  const nextBlock = completedBlock ? blockNumber : blockForQuestionIndex(nextIndex);
+  const nextBlock = completedBlock
+    ? blockNumber
+    : blockForQuestionIndex(nextIndex);
   const submittedAt = new Date().toISOString();
 
   const result = (await redis.eval(
@@ -87,16 +92,23 @@ export async function saveAnswerAtomically(input: {
 
   if (result[0] === "ANSWER_LOCKED") return { kind: "ANSWER_LOCKED" };
   if (result[0] === "INVALID_STATE") {
-    return { kind: "INVALID_STATE", message: "Attempt state changed. Refresh and continue." };
+    return {
+      kind: "INVALID_STATE",
+      message: "Attempt state changed. Refresh and continue."
+    };
   }
   if (result[0] === "ALREADY_ACCEPTED") {
-    const retryNext = completedBlock ? null : getQuestionByIndex(input.state.currentQuestionIndex + 1);
+    const retryNext = completedBlock
+      ? null
+      : getQuestionByIndex(input.state.currentQuestionIndex + 1);
     return {
       kind: "ALREADY_ACCEPTED",
       nextQuestion: retryNext ? publicQuestion(retryNext) : null
     };
   }
-  const nextQuestion = completedBlock ? null : getQuestionByIndex(input.state.currentQuestionIndex + 1);
+  const nextQuestion = completedBlock
+    ? null
+    : getQuestionByIndex(input.state.currentQuestionIndex + 1);
   return {
     kind: "ACCEPTED",
     nextQuestion: nextQuestion ? publicQuestion(nextQuestion) : null,

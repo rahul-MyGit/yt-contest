@@ -6,7 +6,9 @@ import { getPublicProfile } from "@/lib/profile";
 
 export default async function HomePage() {
   const session = await auth();
-  const profile = session?.user?.id ? await getPublicProfile(session.user.id) : null;
+  const profile = session?.user?.id
+    ? await getPublicProfile(session.user.id)
+    : null;
   return (
     <>
       <Header signedIn={Boolean(session?.user)} />
@@ -18,10 +20,13 @@ export default async function HomePage() {
           </>
         ) : (
           <div className="rounded-lg border bg-card p-8 shadow-contest">
-            <p className="text-sm font-semibold text-primary">Google sign-in required</p>
+            <p className="text-sm font-semibold text-primary">
+              Google sign-in required
+            </p>
             <h1 className="mt-3 text-4xl font-bold">S30 Technical Contest</h1>
             <p className="mt-3 max-w-2xl text-muted-foreground">
-              Sign in to choose a username, start the 90-minute contest, and join the unified leaderboard.
+              Sign in to choose a username, start the 90-minute contest, and
+              join the unified leaderboard.
             </p>
           </div>
         )}

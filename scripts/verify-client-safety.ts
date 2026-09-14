@@ -11,4 +11,6 @@ for (const question of questions) {
   }
 }
 
-console.log(`Verified ${questions.length} public questions do not expose private grading fields.`);
+console.log(
+  `Verified ${questions.length} public questions do not expose private grading fields.`
+);

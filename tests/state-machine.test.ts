@@ -10,11 +10,23 @@ describe("attempt state machine", () => {
   it("enforces the authoritative 90-minute deadline shape", () => {
     const startedAt = new Date("2026-01-01T00:00:00.000Z");
     const expiresAt = new Date("2026-01-01T01:30:00.000Z");
-    expect(enforceDeadline(startedAt, expiresAt, new Date("2026-01-01T01:29:59.000Z"))).toEqual({
+    expect(
+      enforceDeadline(
+        startedAt,
+        expiresAt,
+        new Date("2026-01-01T01:29:59.000Z")
+      )
+    ).toEqual({
       validDeadline: true,
       expired: false
     });
-    expect(enforceDeadline(startedAt, expiresAt, new Date("2026-01-01T01:30:01.000Z")).expired).toBe(true);
+    expect(
+      enforceDeadline(
+        startedAt,
+        expiresAt,
+        new Date("2026-01-01T01:30:01.000Z")
+      ).expired
+    ).toBe(true);
   });
 
   it("recovers same-answer retries and rejects changed retries", () => {

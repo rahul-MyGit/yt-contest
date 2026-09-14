@@ -5,7 +5,10 @@ import { getQuestionByIndex, publicQuestion } from "@/data/questions";
 import { env } from "@/lib/env";
 import { requireUser } from "@/lib/api/authz";
 import { jsonError } from "@/lib/utils";
-import { initializeAttemptState, readAttemptState } from "@/lib/contest/redis-state";
+import {
+  initializeAttemptState,
+  readAttemptState
+} from "@/lib/contest/redis-state";
 import { updateLeaderboard } from "@/lib/contest/leaderboard";
 
 export async function POST() {
@@ -16,11 +19,14 @@ export async function POST() {
     .from(users)
     .where(eq(users.id, authResult.user.id))
     .limit(1);
-  if (!profile?.username) return jsonError("Username is required.", 428, "USERNAME_REQUIRED");
+  if (!profile?.username)
+    return jsonError("Username is required.", 428, "USERNAME_REQUIRED");
 
   const now = new Date();
   const startedAt = now;
-  const expiresAt = new Date(startedAt.getTime() + env.CONTEST_DURATION_MINUTES * 60 * 1000);
+  const expiresAt = new Date(
+    startedAt.getTime() + env.CONTEST_DURATION_MINUTES * 60 * 1000
+  );
   const inserted = await db
     .insert(attempts)
     .values({
@@ -38,11 +44,15 @@ export async function POST() {
         .select()
         .from(attempts)
         .where(
-          and(eq(attempts.userId, authResult.user.id), eq(attempts.contestId, env.CONTEST_ID))
+          and(
+            eq(attempts.userId, authResult.user.id),
+            eq(attempts.contestId, env.CONTEST_ID)
+          )
         )
         .limit(1)
     )[0];
-  if (!attempt) return jsonError("Unable to create attempt.", 500, "ATTEMPT_CREATE_FAILED");
+  if (!attempt)
+    return jsonError("Unable to create attempt.", 500, "ATTEMPT_CREATE_FAILED");
 
   const existingState = await readAttemptState(attempt.id);
   if (!existingState) {

@@ -1,4 +1,8 @@
-import { CATEGORY_LABELS, CONTEST_RULES, TOTAL_QUESTIONS } from "@/lib/constants";
+import {
+  CATEGORY_LABELS,
+  CONTEST_RULES,
+  TOTAL_QUESTIONS
+} from "@/lib/constants";
 import { env } from "@/lib/env";
 
 export async function GET() {

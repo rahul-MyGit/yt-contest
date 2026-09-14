@@ -7,12 +7,18 @@ import { CheckCircle2, Loader2, RefreshCw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { CATEGORY_LABELS, CONTEST_RULES, TOTAL_QUESTIONS } from "@/lib/constants";
+import {
+  CATEGORY_LABELS,
+  CONTEST_RULES,
+  TOTAL_QUESTIONS
+} from "@/lib/constants";
 import { useNow } from "@/hooks/use-now";
 
 const Monaco = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
-  loading: () => <textarea className="min-h-72 w-full rounded-md border bg-background p-3" />
+  loading: () => (
+    <textarea className="min-h-72 w-full rounded-md border bg-background p-3" />
+  )
 });
 
 type Question = {
@@ -41,12 +47,18 @@ export function ContestClient() {
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
-  const [blockResult, setBlockResult] = useState<{ correct: number; wrong: number } | null>(null);
+  const [blockResult, setBlockResult] = useState<{
+    correct: number;
+    wrong: number;
+  } | null>(null);
   const now = useNow();
 
   const remaining = useMemo(() => {
     if (!attempt) return "";
-    const seconds = Math.max(0, Math.floor((new Date(attempt.expiresAt).getTime() - now) / 1000));
+    const seconds = Math.max(
+      0,
+      Math.floor((new Date(attempt.expiresAt).getTime() - now) / 1000)
+    );
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }, [attempt, now]);
 
@@ -88,7 +100,11 @@ export function ContestClient() {
       setAttempt({ ...attempt, status: "GRADING", currentQuestion: null });
       return;
     }
-    setAttempt({ ...attempt, status: "ANSWERING", currentQuestion: body.nextQuestion });
+    setAttempt({
+      ...attempt,
+      status: "ANSWERING",
+      currentQuestion: body.nextQuestion
+    });
     setSelected("");
     setAnswer("");
   }
@@ -104,17 +120,23 @@ export function ContestClient() {
       return;
     }
     setBlockResult(body.blockResult);
-    setAttempt({ ...attempt, status: body.status, currentQuestion: body.nextQuestion ?? null });
+    setAttempt({
+      ...attempt,
+      status: body.status,
+      currentQuestion: body.nextQuestion ?? null
+    });
   }
 
   if (!attempt) {
-    return (
-      <ContestIntro pending={pending} error={error} onStart={start} />
-    );
+    return <ContestIntro pending={pending} error={error} onStart={start} />;
   }
   if (attempt.status === "GRADING") {
     return (
-      <GradingScreen pending={pending} onCheck={checkStatus} result={blockResult} />
+      <GradingScreen
+        pending={pending}
+        onCheck={checkStatus}
+        result={blockResult}
+      />
     );
   }
   if (!attempt.currentQuestion) {
@@ -122,19 +144,26 @@ export function ContestClient() {
   }
   const question = attempt.currentQuestion;
   const progress = (question.order / TOTAL_QUESTIONS) * 100;
-  const canSubmit = question.type === "MCQ" ? Boolean(selected) : answer.trim().length > 0;
+  const canSubmit =
+    question.type === "MCQ" ? Boolean(selected) : answer.trim().length > 0;
   return (
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>Question {question.order} of {TOTAL_QUESTIONS}</span>
-          <span>{CATEGORY_LABELS[question.category]} · Block {question.blockNumber}</span>
+          <span>
+            Question {question.order} of {TOTAL_QUESTIONS}
+          </span>
+          <span>
+            {CATEGORY_LABELS[question.category]} · Block {question.blockNumber}
+          </span>
           <span>Remaining {remaining}</span>
         </div>
         <Progress value={progress} />
       </CardHeader>
       <CardContent className="space-y-6">
-        <h1 className="text-2xl font-semibold leading-relaxed">{question.prompt}</h1>
+        <h1 className="text-2xl font-semibold leading-relaxed">
+          {question.prompt}
+        </h1>
         {question.type === "MCQ" ? (
           <div className="grid gap-3">
             {question.options?.map((option) => (
@@ -143,10 +172,13 @@ export function ContestClient() {
                 disabled={pending}
                 onClick={() => setSelected(option.id)}
                 className={`rounded-lg border p-4 text-left transition focus-visible:ring-2 ${
-                  selected === option.id ? "border-primary bg-primary/15" : "bg-secondary/40 hover:bg-secondary"
+                  selected === option.id
+                    ? "border-primary bg-primary/15"
+                    : "bg-secondary/40 hover:bg-secondary"
                 }`}
               >
-                <span className="font-semibold uppercase">{option.id}.</span> {option.label}
+                <span className="font-semibold uppercase">{option.id}.</span>{" "}
+                {option.label}
               </button>
             ))}
           </div>
@@ -158,13 +190,24 @@ export function ContestClient() {
               theme="vs-dark"
               value={answer}
               onChange={(value) => setAnswer(value ?? "")}
-              options={{ minimap: { enabled: false }, fontSize: 14, wordWrap: "on" }}
+              options={{
+                minimap: { enabled: false },
+                fontSize: 14,
+                wordWrap: "on"
+              }}
             />
           </div>
         )}
         {error ? <p className="text-sm text-red-300">{error}</p> : null}
-        <Button disabled={!canSubmit || pending} onClick={() => setConfirming(true)}>
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+        <Button
+          disabled={!canSubmit || pending}
+          onClick={() => setConfirming(true)}
+        >
+          {pending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Send className="h-4 w-4" />
+          )}
           Submit
         </Button>
       </CardContent>
@@ -172,13 +215,19 @@ export function ContestClient() {
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 bg-black/70" />
           <AlertDialog.Content className="fixed left-1/2 top-1/2 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-card p-6 shadow-contest">
-            <AlertDialog.Title className="text-lg font-semibold">Submit this answer?</AlertDialog.Title>
+            <AlertDialog.Title className="text-lg font-semibold">
+              Submit this answer?
+            </AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
               You cannot edit or revisit this answer after submission.
             </AlertDialog.Description>
             <div className="mt-6 flex justify-end gap-3">
-              <AlertDialog.Cancel asChild><Button variant="secondary">Cancel</Button></AlertDialog.Cancel>
-              <AlertDialog.Action asChild><Button onClick={submit}>Submit</Button></AlertDialog.Action>
+              <AlertDialog.Cancel asChild>
+                <Button variant="secondary">Cancel</Button>
+              </AlertDialog.Cancel>
+              <AlertDialog.Action asChild>
+                <Button onClick={submit}>Submit</Button>
+              </AlertDialog.Action>
             </div>
           </AlertDialog.Content>
         </AlertDialog.Portal>
@@ -187,32 +236,54 @@ export function ContestClient() {
   );
 }
 
-function ContestIntro({ pending, error, onStart }: { pending: boolean; error: string; onStart: () => void }) {
+function ContestIntro({
+  pending,
+  error,
+  onStart
+}: {
+  pending: boolean;
+  error: string;
+  onStart: () => void;
+}) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
       <Card>
         <CardHeader>
-          <p className="text-sm font-semibold text-primary">90 minutes · 60 questions · 5 blocks</p>
+          <p className="text-sm font-semibold text-primary">
+            90 minutes · 60 questions · 5 blocks
+          </p>
           <h1 className="text-4xl font-bold">S30 Technical Contest</h1>
           <p className="text-muted-foreground">
-            Frontend, Backend, DevOps, Web3/Solana, and AI. One question at a time. No edits after submission.
+            Frontend, Backend, DevOps, Web3/Solana, and AI. One question at a
+            time. No edits after submission.
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {Object.values(CATEGORY_LABELS).map((label) => (
-              <span key={label} className="rounded-md border bg-secondary/50 px-3 py-2 text-center text-sm">{label}</span>
+              <span
+                key={label}
+                className="rounded-md border bg-secondary/50 px-3 py-2 text-center text-sm"
+              >
+                {label}
+              </span>
             ))}
           </div>
           {error ? <p className="text-sm text-red-300">{error}</p> : null}
           <Button size="lg" onClick={onStart} disabled={pending}>
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+            {pending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4" />
+            )}
             Start Contest
           </Button>
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><h2 className="text-xl font-semibold">Rules</h2></CardHeader>
+        <CardHeader>
+          <h2 className="text-xl font-semibold">Rules</h2>
+        </CardHeader>
         <CardContent>
           <ul className="space-y-3 text-sm text-muted-foreground">
             {CONTEST_RULES.map((rule) => (
@@ -225,17 +296,36 @@ function ContestIntro({ pending, error, onStart }: { pending: boolean; error: st
   );
 }
 
-function GradingScreen({ pending, onCheck, result }: { pending: boolean; onCheck: () => void; result: { correct: number; wrong: number } | null }) {
+function GradingScreen({
+  pending,
+  onCheck,
+  result
+}: {
+  pending: boolean;
+  onCheck: () => void;
+  result: { correct: number; wrong: number } | null;
+}) {
   return (
     <Card>
       <CardHeader>
         <h1 className="text-2xl font-semibold">Block grading in progress</h1>
-        <p className="text-muted-foreground">Subjective answers are being evaluated. Use the button when you are ready to continue.</p>
+        <p className="text-muted-foreground">
+          Subjective answers are being evaluated. Use the button when you are
+          ready to continue.
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
-        {result ? <p className="rounded-md border bg-secondary p-4">Last block: {result.correct} correct, {result.wrong} wrong.</p> : null}
+        {result ? (
+          <p className="rounded-md border bg-secondary p-4">
+            Last block: {result.correct} correct, {result.wrong} wrong.
+          </p>
+        ) : null}
         <Button onClick={onCheck} disabled={pending}>
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+          {pending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <RefreshCw className="h-4 w-4" />
+          )}
           Check Status
         </Button>
       </CardContent>
@@ -277,14 +367,21 @@ function FinalResult({ attemptId }: { attemptId: string }) {
               </div>
               <div className="rounded-md border bg-secondary/40 p-4">
                 <p className="text-sm text-muted-foreground">Duration</p>
-                <p className="text-2xl font-semibold">{Math.floor(result.durationSeconds / 60)}m</p>
+                <p className="text-2xl font-semibold">
+                  {Math.floor(result.durationSeconds / 60)}m
+                </p>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-5">
               {result.blocks.map((block) => (
-                <div key={block.blockNumber} className="rounded-md border p-3 text-sm">
+                <div
+                  key={block.blockNumber}
+                  className="rounded-md border p-3 text-sm"
+                >
                   <p className="font-semibold">Block {block.blockNumber}</p>
-                  <p className="text-muted-foreground">{block.correct} correct · {block.wrong} wrong</p>
+                  <p className="text-muted-foreground">
+                    {block.correct} correct · {block.wrong} wrong
+                  </p>
                 </div>
               ))}
             </div>

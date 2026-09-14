@@ -12,7 +12,10 @@ export async function GET(
   const { contestId } = await params;
   const { searchParams } = new URL(request.url);
   const page = Math.max(1, Number(searchParams.get("page") ?? 1));
-  const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit") ?? 50)));
+  const limit = Math.min(
+    100,
+    Math.max(1, Number(searchParams.get("limit") ?? 50))
+  );
   const start = (page - 1) * limit;
   const end = start + limit - 1;
   const ids = (await redis.zrange(keys.leaderboard(contestId), start, end, {
@@ -20,7 +23,9 @@ export async function GET(
   })) as string[];
   const rows = await Promise.all(
     ids.map(async (attemptId, index) => {
-      const data = await redis.hgetall<Record<string, string>>(keys.leaderboardEntry(attemptId));
+      const data = await redis.hgetall<Record<string, string>>(
+        keys.leaderboardEntry(attemptId)
+      );
       return {
         rank: start + index + 1,
         attemptId,
@@ -39,10 +44,18 @@ export async function GET(
     const [attempt] = await db
       .select({ id: attempts.id })
       .from(attempts)
-      .where(and(eq(attempts.userId, session.user.id), eq(attempts.contestId, contestId)))
+      .where(
+        and(
+          eq(attempts.userId, session.user.id),
+          eq(attempts.contestId, contestId)
+        )
+      )
       .limit(1);
     if (attempt) {
-      const rank = await redis.zrevrank(keys.leaderboard(contestId), attempt.id);
+      const rank = await redis.zrevrank(
+        keys.leaderboard(contestId),
+        attempt.id
+      );
       currentParticipantRank = typeof rank === "number" ? rank + 1 : null;
     }
   }

@@ -81,12 +81,8 @@
           "name": "accounts_user_id_users_id_fk",
           "tableFrom": "accounts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -94,10 +90,7 @@
       "compositePrimaryKeys": {
         "accounts_provider_provider_account_id_pk": {
           "name": "accounts_provider_provider_account_id_pk",
-          "columns": [
-            "provider",
-            "provider_account_id"
-          ]
+          "columns": ["provider", "provider_account_id"]
         }
       },
       "uniqueConstraints": {},
@@ -218,12 +211,8 @@
           "name": "attempts_user_id_users_id_fk",
           "tableFrom": "attempts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -231,12 +220,8 @@
           "name": "attempts_contest_id_contests_id_fk",
           "tableFrom": "attempts",
           "tableTo": "contests",
-          "columnsFrom": [
-            "contest_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["contest_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -246,10 +231,7 @@
         "attempts_user_contest_unique": {
           "name": "attempts_user_contest_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "contest_id"
-          ]
+          "columns": ["user_id", "contest_id"]
         }
       },
       "policies": {},
@@ -334,12 +316,8 @@
           "name": "block_results_attempt_id_attempts_id_fk",
           "tableFrom": "block_results",
           "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["attempt_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -349,10 +327,7 @@
         "block_results_attempt_block_unique": {
           "name": "block_results_attempt_block_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "attempt_id",
-            "block_number"
-          ]
+          "columns": ["attempt_id", "block_number"]
         }
       },
       "policies": {},
@@ -557,12 +532,8 @@
           "name": "questions_contest_id_contests_id_fk",
           "tableFrom": "questions",
           "tableTo": "contests",
-          "columnsFrom": [
-            "contest_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["contest_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -572,10 +543,7 @@
         "questions_contest_order_unique": {
           "name": "questions_contest_order_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "contest_id",
-            "order"
-          ]
+          "columns": ["contest_id", "order"]
         }
       },
       "policies": {},
@@ -611,12 +579,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -740,12 +704,8 @@
           "name": "submissions_user_id_users_id_fk",
           "tableFrom": "submissions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -753,12 +713,8 @@
           "name": "submissions_attempt_id_attempts_id_fk",
           "tableFrom": "submissions",
           "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["attempt_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -766,12 +722,8 @@
           "name": "submissions_contest_id_contests_id_fk",
           "tableFrom": "submissions",
           "tableTo": "contests",
-          "columnsFrom": [
-            "contest_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["contest_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -779,12 +731,8 @@
           "name": "submissions_question_id_questions_id_fk",
           "tableFrom": "submissions",
           "tableTo": "questions",
-          "columnsFrom": [
-            "question_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["question_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -794,10 +742,7 @@
         "submissions_attempt_question_unique": {
           "name": "submissions_attempt_question_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "attempt_id",
-            "question_id"
-          ]
+          "columns": ["attempt_id", "question_id"]
         }
       },
       "policies": {},
@@ -926,10 +871,7 @@
       "compositePrimaryKeys": {
         "verification_tokens_identifier_token_pk": {
           "name": "verification_tokens_identifier_token_pk",
-          "columns": [
-            "identifier",
-            "token"
-          ]
+          "columns": ["identifier", "token"]
         }
       },
       "uniqueConstraints": {},
@@ -942,41 +884,22 @@
     "public.attempt_status": {
       "name": "attempt_status",
       "schema": "public",
-      "values": [
-        "ANSWERING",
-        "GRADING",
-        "COMPLETED",
-        "EXPIRED"
-      ]
+      "values": ["ANSWERING", "GRADING", "COMPLETED", "EXPIRED"]
     },
     "public.question_category": {
       "name": "question_category",
       "schema": "public",
-      "values": [
-        "FRONTEND",
-        "BACKEND",
-        "DEVOPS",
-        "WEB3_SOLANA",
-        "AI"
-      ]
+      "values": ["FRONTEND", "BACKEND", "DEVOPS", "WEB3_SOLANA", "AI"]
     },
     "public.grading_status": {
       "name": "grading_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "CORRECT",
-        "WRONG",
-        "SKIPPED"
-      ]
+      "values": ["PENDING", "CORRECT", "WRONG", "SKIPPED"]
     },
     "public.question_type": {
       "name": "question_type",
       "schema": "public",
-      "values": [
-        "MCQ",
-        "SUBJECTIVE"
-      ]
+      "values": ["MCQ", "SUBJECTIVE"]
     }
   },
   "schemas": {},

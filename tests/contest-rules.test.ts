@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { questions } from "@/data/questions";
-import { assertQuestionOrdering, blockForQuestionIndex } from "@/lib/contest/rules";
+import {
+  assertQuestionOrdering,
+  blockForQuestionIndex
+} from "@/lib/contest/rules";
 
 describe("contest question structure", () => {
   it("contains exactly 60 ordered questions", () => {
@@ -17,9 +20,17 @@ describe("contest question structure", () => {
 
   it("keeps every block as 10 MCQs followed by 2 subjective questions", () => {
     for (let block = 1; block <= 5; block += 1) {
-      const blockQuestions = questions.filter((question) => question.blockNumber === block);
-      expect(blockQuestions.slice(0, 10).every((question) => question.type === "MCQ")).toBe(true);
-      expect(blockQuestions.slice(10).every((question) => question.type === "SUBJECTIVE")).toBe(true);
+      const blockQuestions = questions.filter(
+        (question) => question.blockNumber === block
+      );
+      expect(
+        blockQuestions.slice(0, 10).every((question) => question.type === "MCQ")
+      ).toBe(true);
+      expect(
+        blockQuestions
+          .slice(10)
+          .every((question) => question.type === "SUBJECTIVE")
+      ).toBe(true);
     }
   });
 });

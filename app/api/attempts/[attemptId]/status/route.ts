@@ -35,7 +35,9 @@ export async function GET(
           .limit(1)
       )[0]
     : null;
-  const question = getQuestionByIndex(state?.currentQuestionIndex ?? result.attempt.currentQuestionIndex);
+  const question = getQuestionByIndex(
+    state?.currentQuestionIndex ?? result.attempt.currentQuestionIndex
+  );
   return Response.json({
     status,
     completedBlock,

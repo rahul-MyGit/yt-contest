@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { blockForQuestionIndex, nextIndexAfterCompletedBlock } from "@/lib/contest/rules";
+import {
+  blockForQuestionIndex,
+  nextIndexAfterCompletedBlock
+} from "@/lib/contest/rules";
 import { leaderboardScore } from "@/lib/contest/leaderboard";
 import { openRouterResultSchema } from "@/lib/contest/openrouter";
 
@@ -11,7 +14,10 @@ export function enforceDeadline(startedAt: Date, expiresAt: Date, now: Date) {
   };
 }
 
-export function duplicateAnswerDecision(existing: string | null, incoming: string) {
+export function duplicateAnswerDecision(
+  existing: string | null,
+  incoming: string
+) {
   if (existing === null) return "ACCEPT" as const;
   if (existing === incoming) return "ALREADY_ACCEPTED" as const;
   return "ANSWER_LOCKED" as const;
@@ -23,7 +29,9 @@ export function transitionAfterAcceptedAnswer(currentQuestionIndex: number) {
   return {
     blockNumber,
     status: blockEnds ? "GRADING" : "ANSWERING",
-    nextQuestionIndex: blockEnds ? currentQuestionIndex : currentQuestionIndex + 1
+    nextQuestionIndex: blockEnds
+      ? currentQuestionIndex
+      : currentQuestionIndex + 1
   };
 }
 
@@ -31,7 +39,9 @@ export function transitionAfterBlockCommit(blockNumber: number) {
   const finalBlock = blockNumber === 5;
   return {
     status: finalBlock ? "COMPLETED" : "ANSWERING",
-    currentQuestionIndex: finalBlock ? 60 : nextIndexAfterCompletedBlock(blockNumber)
+    currentQuestionIndex: finalBlock
+      ? 60
+      : nextIndexAfterCompletedBlock(blockNumber)
   };
 }
 
@@ -43,7 +53,10 @@ export function absoluteLeaderboardScore(input: {
   return leaderboardScore(input);
 }
 
-export function validateOpenRouterForExpectedIds(payload: unknown, expectedIds: string[]) {
+export function validateOpenRouterForExpectedIds(
+  payload: unknown,
+  expectedIds: string[]
+) {
   const parsed = openRouterResultSchema.parse(payload);
   const ids = parsed.results.map((result) => result.questionId);
   if (expectedIds.some((id) => !ids.includes(id))) {
@@ -91,6 +104,9 @@ export function scoreMissingAnswer(questionType: "MCQ" | "SUBJECTIVE") {
   };
 }
 
-export function ownsAttempt(attemptUserId: string, sessionUserId: string | null) {
+export function ownsAttempt(
+  attemptUserId: string,
+  sessionUserId: string | null
+) {
   return Boolean(sessionUserId && attemptUserId === sessionUserId);
 }

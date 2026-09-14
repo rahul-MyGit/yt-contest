@@ -17,7 +17,10 @@ export async function POST(
   if (!(await rateLimit(`answer:${result.user.id}`, 180, 60))) {
     return jsonError("Too many requests.", 429, "RATE_LIMITED");
   }
-  const deadlineError = verifyDeadline(result.attempt.startedAt, result.attempt.expiresAt);
+  const deadlineError = verifyDeadline(
+    result.attempt.startedAt,
+    result.attempt.expiresAt
+  );
   if (deadlineError) {
     await finalizeExpiredAttempt(attemptId);
     return deadlineError;
@@ -25,7 +28,8 @@ export async function POST(
   const parsed = answerInputSchema.safeParse(await request.json());
   if (!parsed.success) return jsonError("Invalid answer payload.");
   const state = await readAttemptState(attemptId);
-  if (!state) return jsonError("Attempt state is unavailable.", 409, "STATE_MISSING");
+  if (!state)
+    return jsonError("Attempt state is unavailable.", 409, "STATE_MISSING");
   if (state.status !== "ANSWERING") {
     return jsonError("Attempt is not accepting answers.", 409, "NOT_ANSWERING");
   }
@@ -36,7 +40,11 @@ export async function POST(
     answer: parsed.data.answer
   });
   if (saved.kind === "ANSWER_LOCKED") {
-    return jsonError("Your submitted answer cannot be changed.", 409, "ANSWER_LOCKED");
+    return jsonError(
+      "Your submitted answer cannot be changed.",
+      409,
+      "ANSWER_LOCKED"
+    );
   }
   if (saved.kind === "INVALID_STATE") {
     return jsonError(saved.message, 409, "INVALID_QUESTION");
@@ -49,8 +57,17 @@ export async function POST(
     });
   }
   if (saved.completedBlock) {
-    await blockJobPublisher.publish({ attemptId, blockNumber: saved.completedBlock });
-    return Response.json({ status: "GRADING", blockNumber: saved.completedBlock });
+    await blockJobPublisher.publish({
+      attemptId,
+      blockNumber: saved.completedBlock
+    });
+    return Response.json({
+      status: "GRADING",
+      blockNumber: saved.completedBlock
+    });
   }
-  return Response.json({ status: "ANSWERING", nextQuestion: saved.nextQuestion });
+  return Response.json({
+    status: "ANSWERING",
+    nextQuestion: saved.nextQuestion
+  });
 }

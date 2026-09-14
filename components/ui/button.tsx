@@ -11,7 +11,8 @@ const buttonVariants = cva(
         default: "bg-primary text-primary-foreground hover:bg-blue-400",
         secondary: "bg-secondary text-secondary-foreground hover:bg-slate-700",
         ghost: "hover:bg-secondary",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-red-500"
+        destructive:
+          "bg-destructive text-destructive-foreground hover:bg-red-500"
       },
       size: {
         default: "h-10 px-4",
@@ -24,7 +25,8 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends
+    React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }

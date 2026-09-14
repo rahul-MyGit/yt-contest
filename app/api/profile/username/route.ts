@@ -10,13 +10,17 @@ export async function POST(request: Request) {
   if (!authResult.ok) return authResult.response;
   const parsed = usernameSchema.safeParse(await request.json());
   if (!parsed.success) {
-    return jsonError("Username must be 3-24 characters using letters, numbers, underscores, or hyphens.");
+    return jsonError(
+      "Username must be 3-24 characters using letters, numbers, underscores, or hyphens."
+    );
   }
   const username = parsed.data.username;
   const existing = await db
     .select({ id: users.id })
     .from(users)
-    .where(sql`lower(${users.username}) = lower(${username}) and ${users.id} <> ${authResult.user.id}`)
+    .where(
+      sql`lower(${users.username}) = lower(${username}) and ${users.id} <> ${authResult.user.id}`
+    )
     .limit(1);
   if (existing.length > 0) {
     return jsonError("Username is already taken.", 409, "USERNAME_TAKEN");

@@ -29,11 +29,16 @@ export function UsernameModal({ required }: { required: boolean }) {
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => setOpen(required ? true : next)}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => setOpen(required ? true : next)}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-black/70" />
         <Dialog.Content className="fixed left-1/2 top-1/2 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-card p-6 shadow-contest">
-          <Dialog.Title className="text-xl font-semibold">Choose your username</Dialog.Title>
+          <Dialog.Title className="text-xl font-semibold">
+            Choose your username
+          </Dialog.Title>
           <Dialog.Description className="mt-2 text-sm text-muted-foreground">
             This is the only public identity shown on leaderboards.
           </Dialog.Description>

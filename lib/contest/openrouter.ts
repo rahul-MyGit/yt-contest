@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { env } from "@/lib/env";
+import { env, requireEnv } from "@/lib/env";
 import type { ContestQuestion } from "@/data/questions";
 
 export const openRouterResultSchema = z
@@ -26,7 +26,9 @@ export async function gradeSubjectiveWithOpenRouter(input: {
   answers: Array<{ questionId: string; answer: string }>;
 }) {
   const expectedIds = input.questions.map((question) => question.id);
-  const nonEmpty = input.answers.filter((answer) => answer.answer.trim().length > 0);
+  const nonEmpty = input.answers.filter(
+    (answer) => answer.answer.trim().length > 0
+  );
   if (nonEmpty.length === 0) {
     return expectedIds.map((questionId) => ({
       questionId,
@@ -35,7 +37,7 @@ export async function gradeSubjectiveWithOpenRouter(input: {
     }));
   }
   if (!env.OPENROUTER_API_KEY) {
-    throw new Error("OPENROUTER_API_KEY is required to grade subjective answers.");
+    requireEnv(["OPENROUTER_API_KEY", "OPENROUTER_MODEL"]);
   }
 
   const response = await fetch(`${env.OPENROUTER_BASE_URL}/chat/completions`, {
@@ -55,7 +57,7 @@ export async function gradeSubjectiveWithOpenRouter(input: {
         {
           role: "system",
           content:
-            "You are a strict pass/fail technical contest grader. Return only JSON matching {\"results\":[{\"questionId\":\"...\",\"isCorrect\":true,\"feedback\":\"short\"}]}. Grade using the rubrics and do not execute code."
+            'You are a strict pass/fail technical contest grader. Return only JSON matching {"results":[{"questionId":"...","isCorrect":true,"feedback":"short"}]}. Grade using the rubrics and do not execute code.'
         },
         {
           role: "user",
@@ -77,7 +79,9 @@ export async function gradeSubjectiveWithOpenRouter(input: {
   const payload = await response.json();
   const content = payload?.choices?.[0]?.message?.content;
   const parsed = openRouterResultSchema.parse(JSON.parse(content));
-  const returnedIds = new Set(parsed.results.map((result) => result.questionId));
+  const returnedIds = new Set(
+    parsed.results.map((result) => result.questionId)
+  );
   if (expectedIds.some((id) => !returnedIds.has(id))) {
     throw new Error("OpenRouter response omitted an expected question.");
   }
