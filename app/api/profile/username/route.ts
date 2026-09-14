@@ -1,18 +1,9 @@
 import { eq, sql } from "drizzle-orm";
-import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireUser } from "@/lib/api/authz";
 import { jsonError } from "@/lib/utils";
-
-const usernameSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(3)
-    .max(24)
-    .regex(/^[A-Za-z0-9_-]+$/)
-});
+import { usernameSchema } from "@/lib/username";
 
 export async function POST(request: Request) {
   const authResult = await requireUser();
