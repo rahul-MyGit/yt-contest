@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, TOTAL_QUESTIONS } from "@/lib/constants";
+import { CATEGORY_LABELS, CONTEST_RULES, TOTAL_QUESTIONS } from "@/lib/constants";
 import { env } from "@/lib/env";
 
 export async function GET() {
@@ -7,6 +7,7 @@ export async function GET() {
     title: "S30 Technical Contest",
     durationMinutes: env.CONTEST_DURATION_MINUTES,
     totalQuestions: TOTAL_QUESTIONS,
-    categories: Object.values(CATEGORY_LABELS)
+    categories: Object.values(CATEGORY_LABELS),
+    rules: CONTEST_RULES
   });
 }

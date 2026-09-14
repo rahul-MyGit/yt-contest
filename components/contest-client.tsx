@@ -7,7 +7,7 @@ import { CheckCircle2, Loader2, RefreshCw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { CATEGORY_LABELS, TOTAL_QUESTIONS } from "@/lib/constants";
+import { CATEGORY_LABELS, CONTEST_RULES, TOTAL_QUESTIONS } from "@/lib/constants";
 
 const Monaco = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
@@ -213,10 +213,9 @@ function ContestIntro({ pending, error, onStart }: { pending: boolean; error: st
         <CardHeader><h2 className="text-xl font-semibold">Rules</h2></CardHeader>
         <CardContent>
           <ul className="space-y-3 text-sm text-muted-foreground">
-            <li>Questions unlock sequentially.</li>
-            <li>No skipping, backtracking, or editing submitted answers.</li>
-            <li>Each block is graded before the next block opens.</li>
-            <li>The server deadline is authoritative and cannot be reset.</li>
+            {CONTEST_RULES.map((rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
           </ul>
         </CardContent>
       </Card>

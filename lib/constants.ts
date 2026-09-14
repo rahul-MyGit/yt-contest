@@ -13,3 +13,10 @@ export const CATEGORY_LABELS = {
   WEB3_SOLANA: "Web3/Solana",
   AI: "AI"
 } as const;
+
+export const CONTEST_RULES = [
+  "Questions unlock sequentially.",
+  "No skipping, backtracking, or editing submitted answers.",
+  "Each block is graded before the next block opens.",
+  "The server deadline is authoritative and cannot be reset."
+] as const;
