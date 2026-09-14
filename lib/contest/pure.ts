@@ -58,3 +58,39 @@ export function validateOpenRouterForExpectedIds(payload: unknown, expectedIds: 
   }
   return parsed;
 }
+
+export function applyBlockCommit(input: {
+  existingBlockResult: boolean;
+  correctCount: number;
+  wrongCount: number;
+  blockCorrect: number;
+  blockWrong: number;
+}) {
+  if (input.existingBlockResult) {
+    return {
+      inserted: false,
+      correctCount: input.correctCount,
+      wrongCount: input.wrongCount
+    };
+  }
+  return {
+    inserted: true,
+    correctCount: input.correctCount + input.blockCorrect,
+    wrongCount: input.wrongCount + input.blockWrong
+  };
+}
+
+export function scoreMissingAnswer(questionType: "MCQ" | "SUBJECTIVE") {
+  return {
+    isCorrect: false,
+    gradingStatus: "WRONG" as const,
+    gradingFeedback:
+      questionType === "SUBJECTIVE"
+        ? "No answer submitted."
+        : "No option was submitted before the deadline."
+  };
+}
+
+export function ownsAttempt(attemptUserId: string, sessionUserId: string | null) {
+  return Boolean(sessionUserId && attemptUserId === sessionUserId);
+}
