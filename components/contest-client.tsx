@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { CheckCircle2, Loader2, RefreshCw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -243,12 +243,55 @@ function GradingScreen({ pending, onCheck, result }: { pending: boolean; onCheck
 }
 
 function FinalResult({ attemptId }: { attemptId: string }) {
+  const [result, setResult] = useState<null | {
+    correctCount: number;
+    wrongCount: number;
+    completedBlocks: number;
+    durationSeconds: number;
+    blocks: Array<{ blockNumber: number; correct: number; wrong: number }>;
+  }>(null);
+  useEffect(() => {
+    fetch(`/api/attempts/${attemptId}/result`)
+      .then((response) => response.json())
+      .then(setResult)
+      .catch(() => setResult(null));
+  }, [attemptId]);
   return (
     <Card>
       <CardHeader>
         <h1 className="text-2xl font-semibold">Contest complete</h1>
-        <p className="text-muted-foreground">Your final result is ready. Attempt: {attemptId}</p>
+        <p className="text-muted-foreground">Your final result is ready.</p>
       </CardHeader>
+      <CardContent className="space-y-4">
+        {result ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-md border bg-secondary/40 p-4">
+                <p className="text-sm text-muted-foreground">Correct</p>
+                <p className="text-2xl font-semibold">{result.correctCount}</p>
+              </div>
+              <div className="rounded-md border bg-secondary/40 p-4">
+                <p className="text-sm text-muted-foreground">Wrong</p>
+                <p className="text-2xl font-semibold">{result.wrongCount}</p>
+              </div>
+              <div className="rounded-md border bg-secondary/40 p-4">
+                <p className="text-sm text-muted-foreground">Duration</p>
+                <p className="text-2xl font-semibold">{Math.floor(result.durationSeconds / 60)}m</p>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-5">
+              {result.blocks.map((block) => (
+                <div key={block.blockNumber} className="rounded-md border p-3 text-sm">
+                  <p className="font-semibold">Block {block.blockNumber}</p>
+                  <p className="text-muted-foreground">{block.correct} correct · {block.wrong} wrong</p>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="h-28 animate-pulse rounded-md bg-secondary" />
+        )}
+      </CardContent>
     </Card>
   );
 }
