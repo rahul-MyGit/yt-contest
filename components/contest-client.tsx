@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { CATEGORY_LABELS, CONTEST_RULES, TOTAL_QUESTIONS } from "@/lib/constants";
+import { useNow } from "@/hooks/use-now";
 
 const Monaco = dynamic(() => import("@monaco-editor/react"), {
   ssr: false,
@@ -41,12 +42,13 @@ export function ContestClient() {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [blockResult, setBlockResult] = useState<{ correct: number; wrong: number } | null>(null);
+  const now = useNow();
 
   const remaining = useMemo(() => {
     if (!attempt) return "";
-    const seconds = Math.max(0, Math.floor((new Date(attempt.expiresAt).getTime() - Date.now()) / 1000));
+    const seconds = Math.max(0, Math.floor((new Date(attempt.expiresAt).getTime() - now) / 1000));
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  }, [attempt]);
+  }, [attempt, now]);
 
   async function start() {
     setPending(true);
