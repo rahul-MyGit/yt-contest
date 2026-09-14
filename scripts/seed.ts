@@ -1,7 +1,11 @@
-import { db } from "@/db";
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
 import { contests, questions as questionsTable } from "@/db/schema";
 import { questions } from "@/data/questions";
 import { env } from "@/lib/env";
+
+const client = postgres(env.DATABASE_URL, { max: 1 });
+const db = drizzle(client);
 
 async function main() {
   await db
@@ -42,9 +46,11 @@ async function main() {
     });
 
   console.log(`Seeded ${questions.length} questions for ${env.CONTEST_ID}.`);
+  await client.end();
 }
 
 main().catch((error) => {
   console.error(error);
+  void client.end();
   process.exit(1);
 });
