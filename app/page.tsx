@@ -2,21 +2,11 @@ import { auth } from "@/auth";
 import { Header } from "@/components/header";
 import { UsernameModal } from "@/components/username-modal";
 import { ContestClient } from "@/components/contest-client";
-import { db } from "@/db";
-import { users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { getPublicProfile } from "@/lib/profile";
 
 export default async function HomePage() {
   const session = await auth();
-  const profile = session?.user?.id
-    ? (
-        await db
-          .select({ username: users.username })
-          .from(users)
-          .where(eq(users.id, session.user.id))
-          .limit(1)
-      )[0]
-    : null;
+  const profile = session?.user?.id ? await getPublicProfile(session.user.id) : null;
   return (
     <>
       <Header signedIn={Boolean(session?.user)} />
