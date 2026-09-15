@@ -59,12 +59,12 @@ export function validateOpenRouterForExpectedIds(
 ) {
   const parsed = openRouterResultSchema.parse(payload);
   const ids = parsed.results.map((result) => result.questionId);
-  if (expectedIds.some((id) => !ids.includes(id))) {
+  if (ids.some((id) => !expectedIds.includes(id))) {
     throw new z.ZodError([
       {
         code: "custom",
         path: ["results"],
-        message: "Missing expected question id",
+        message: "Unexpected question id",
         input: payload
       }
     ]);

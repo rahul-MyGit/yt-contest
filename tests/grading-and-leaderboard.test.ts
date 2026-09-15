@@ -13,7 +13,7 @@ describe("grading helpers", () => {
     expect("b" === firstMcq.correctOptionId).toBe(false);
   });
 
-  it("validates OpenRouter output shape and expected ids", () => {
+  it("accepts partial OpenRouter output for attempted subjective answers", () => {
     expect(
       validateOpenRouterForExpectedIds(
         {
@@ -22,17 +22,12 @@ describe("grading helpers", () => {
               questionId: "q-11",
               isCorrect: true,
               feedback: "Meets requirements."
-            },
-            {
-              questionId: "q-12",
-              isCorrect: false,
-              feedback: "Missing cleanup."
             }
           ]
         },
         ["q-11", "q-12"]
       ).results
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect(() =>
       validateOpenRouterForExpectedIds(
         {

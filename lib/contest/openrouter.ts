@@ -4,15 +4,13 @@ import type { ContestQuestion } from "@/data/questions";
 
 export const openRouterResultSchema = z
   .object({
-    results: z
-      .array(
-        z.object({
-          questionId: z.string(),
-          isCorrect: z.boolean(),
-          feedback: z.string().max(500)
-        })
-      )
-      .length(2)
+    results: z.array(
+      z.object({
+        questionId: z.string(),
+        isCorrect: z.boolean(),
+        feedback: z.string().max(500)
+      })
+    )
   })
   .superRefine((value, ctx) => {
     const ids = value.results.map((result) => result.questionId);
@@ -26,6 +24,9 @@ export async function gradeSubjectiveWithOpenRouter(input: {
   answers: Array<{ questionId: string; answer: string }>;
 }) {
   const expectedIds = input.questions.map((question) => question.id);
+  const answerById = new Map(
+    input.answers.map((answer) => [answer.questionId, answer.answer])
+  );
   const nonEmpty = input.answers.filter(
     (answer) => answer.answer.trim().length > 0
   );
@@ -79,11 +80,21 @@ export async function gradeSubjectiveWithOpenRouter(input: {
   const payload = await response.json();
   const content = payload?.choices?.[0]?.message?.content;
   const parsed = openRouterResultSchema.parse(JSON.parse(content));
-  const returnedIds = new Set(
-    parsed.results.map((result) => result.questionId)
+  const resultById = new Map(
+    parsed.results
+      .filter((result) => expectedIds.includes(result.questionId))
+      .map((result) => [result.questionId, result])
   );
-  if (expectedIds.some((id) => !returnedIds.has(id))) {
-    throw new Error("OpenRouter response omitted an expected question.");
-  }
-  return parsed.results;
+  return expectedIds.map((questionId) => {
+    const returned = resultById.get(questionId);
+    if (returned) return returned;
+    const answer = answerById.get(questionId)?.trim() ?? "";
+    return {
+      questionId,
+      isCorrect: false,
+      feedback: answer
+        ? "Grading response was missing for this answer."
+        : "No answer submitted."
+    };
+  });
 }
