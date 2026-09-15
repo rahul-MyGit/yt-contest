@@ -743,9 +743,7 @@ function QuestionPanel({
       <p className="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-base-content/40">
         Question {question.order}
       </p>
-      <h2 className="mb-7 max-w-4xl text-2xl font-semibold leading-snug text-base-content">
-        {question.prompt}
-      </h2>
+      <QuestionPrompt prompt={question.prompt} />
       {question.type === "MCQ" ? (
         <div className="grid gap-3">
           {question.options?.map((option) => (
@@ -814,6 +812,28 @@ function QuestionPanel({
         </div>
       </div>
     </section>
+  );
+}
+
+function QuestionPrompt({ prompt }: { prompt: string }) {
+  const [lead, ...details] = prompt.split(/\n\n/);
+  const code = details.join("\n\n").trim();
+  if (!code) {
+    return (
+      <h2 className="mb-7 max-w-4xl text-2xl font-semibold leading-snug text-base-content">
+        {prompt}
+      </h2>
+    );
+  }
+  return (
+    <div className="mb-7 max-w-4xl space-y-4">
+      <h2 className="text-2xl font-semibold leading-snug text-base-content">
+        {lead}
+      </h2>
+      <pre className="overflow-x-auto rounded-lg border border-base-300 bg-neutral p-4 text-sm leading-6 text-neutral-content">
+        <code>{code}</code>
+      </pre>
+    </div>
   );
 }
 

@@ -90,132 +90,141 @@ export const questions: ContestQuestion[] = [
   mcq(
     1,
     "FRONTEND",
-    "A React component calls setState twice inside the same click handler using functional updaters. What should you expect in React 18?",
+    "What is debouncing commonly used for?",
     [
-      "Both updates are batched and each updater receives the latest intermediate state.",
-      "Only the last update is applied because batching drops earlier updates.",
-      "The component renders synchronously after each setState call.",
-      "The state is mutated in place before the handler returns."
+      "Executing a function on every event without delay",
+      "Limiting a function to one execution per application session",
+      "Delaying execution until events stop occurring for a specified time",
+      "Running multiple asynchronous functions in parallel"
     ],
-    0,
-    "React batches event updates, and functional updaters compose safely."
+    2,
+    "Debouncing delays execution until events stop firing for the configured delay."
   ),
   mcq(
     2,
     "FRONTEND",
-    "Which key choice best preserves component identity when rendering a reorderable list?",
+    "When does a cleanup function returned from useEffect run?",
     [
-      "The array index",
-      "A stable unique item id from the data model",
-      "A random UUID generated during render",
-      "The item label after lowercasing"
+      "Only when the browser closes",
+      "Before the effect runs again and when the component unmounts",
+      "Immediately after every state update",
+      "Before the component's first render"
     ],
     1,
-    "Stable data ids let reconciliation preserve the right component instances."
+    "React runs an effect cleanup before the effect re-runs and when the component unmounts."
   ),
   mcq(
     3,
     "FRONTEND",
-    "A useEffect reads a prop but the prop is absent from the dependency list. What is the main risk?",
+    "What is the purpose of event.preventDefault()?",
     [
-      "The effect may observe a stale closure after the prop changes.",
-      "The component will never mount.",
-      "React will serialize the prop into HTML.",
-      "The prop becomes globally mutable."
+      "It stops the event from bubbling",
+      "It removes all event listeners",
+      "It prevents the browser's default action for the event",
+      "It prevents JavaScript from executing"
     ],
-    0,
-    "Missing dependencies commonly produce stale effect closures."
+    2,
+    "preventDefault prevents the browser's built-in default behavior for that event."
   ),
   mcq(
     4,
     "FRONTEND",
-    "Which browser task ordering is most accurate after a resolved Promise and setTimeout(0) are scheduled in the same turn?",
-    [
-      "The timeout callback runs before promise reactions.",
-      "Promise microtasks run before the next macrotask timeout.",
-      "They run in nondeterministic order.",
-      "Both run only after the next paint in all browsers."
-    ],
+    `What will the following code print?
+
+const user = {
+  name: "Rahul",
+  greet() {
+    setTimeout(function () {
+      console.log(this.name);
+    }, 0);
+  }
+};
+
+user.greet();`,
+    ["Rahul", "undefined", "null", "It throws a syntax error"],
     1,
-    "Microtasks drain before the event loop advances to timer tasks."
+    "The regular function passed to setTimeout has its own this binding, so this.name is undefined in this context."
   ),
   mcq(
     5,
     "FRONTEND",
-    "A controlled input feels slow because filtering 20,000 records runs on each keypress. Which change most directly improves typing responsiveness?",
+    "What is a closure in JavaScript?",
     [
-      "Move the filter result into localStorage.",
-      "Debounce or defer the expensive filter work and keep the input state immediate.",
-      "Wrap every row with useMemo without changing data flow.",
-      "Convert the input to contenteditable."
+      "A function bundled with access to its surrounding lexical scope",
+      "A function that cannot accept arguments",
+      "A method used to terminate the JavaScript runtime",
+      "An object that automatically deletes its properties"
     ],
-    1,
-    "Keep urgent input updates separate from expensive derived work."
+    0,
+    "A closure is a function plus access to variables from its surrounding lexical scope."
   ),
   mcq(
     6,
     "FRONTEND",
-    "What does React.memo primarily prevent?",
+    "Which statement about localStorage is correct?",
     [
-      "Rendering caused by parent re-render when props are referentially equal.",
-      "State updates inside the memoized component.",
-      "Effects from running after dependency changes.",
-      "Network requests from being made twice."
+      "It is automatically cleared when the browser tab closes",
+      "It can store JavaScript objects directly",
+      "Its data persists until it is explicitly removed",
+      "It is automatically sent with every HTTP request"
     ],
-    0,
-    "React.memo skips child render when props compare equal."
+    2,
+    "localStorage persists data until code or the user explicitly removes it."
   ),
   mcq(
     7,
     "FRONTEND",
-    "Which accessibility pattern is required for a custom button built with a div?",
+    "What is the difference between useMemo and useCallback?",
     [
-      'Add role="button", keyboard activation for Enter/Space, focusability, and accessible name.',
-      "Use only a hover style.",
-      'Add aria-hidden="true".',
-      "Set tabIndex to -1 and rely on mouse events."
+      "useMemo caches a value, while useCallback caches a function reference",
+      "useMemo caches functions, while useCallback caches objects",
+      "useMemo prevents rendering, while useCallback triggers rendering",
+      "There is no difference"
     ],
     0,
-    "Interactive non-button elements need role, keyboard, focus, and name support."
+    "useMemo memoizes a computed value; useCallback memoizes a callback function reference."
   ),
   mcq(
     8,
     "FRONTEND",
-    "Why can mutating an object in React state and passing the same reference to setState fail to update the UI?",
+    "Why should React list items have a stable key prop?",
     [
-      "React compares references to decide whether state changed.",
-      "Objects cannot be stored in React state.",
-      "setState only accepts strings.",
-      "Mutation automatically triggers Suspense."
+      "To apply CSS styles to each item",
+      "To make every list item globally unique",
+      "To help React identify which items changed, moved, or were removed",
+      "To prevent the entire list from re-rendering"
     ],
-    0,
-    "Same references can bail out; immutable updates expose changes."
+    2,
+    "Stable keys help React match list items across renders when items change, move, or are removed."
   ),
   mcq(
     9,
     "FRONTEND",
-    "In a frontend architecture, which boundary is usually healthiest?",
-    [
-      "UI components call SQL directly.",
-      "Feature modules own UI and client state while server APIs own secrets and authoritative validation.",
-      "All data fetching lives in CSS modules.",
-      "Every component imports every global store."
-    ],
-    1,
-    "Clear client/server and feature boundaries reduce coupling and leaks."
+    `What is the output order of the following code?
+
+console.log("A");
+
+setTimeout(() => console.log("B"), 0);
+
+Promise.resolve().then(() => console.log("C"));
+
+console.log("D");`,
+    ["A, B, C, D", "A, D, B, C", "A, D, C, B", "A, C, D, B"],
+    2,
+    "Synchronous logs run first, promise microtasks run before timer macrotasks, so the order is A, D, C, B."
   ),
   mcq(
     10,
     "FRONTEND",
-    "What is the best reason to virtualize a long table?",
+    "What is live reloading in frontend development?",
     [
-      "It encrypts row data in memory.",
-      "It renders only visible rows to reduce DOM work.",
-      "It prevents HTTP caching.",
-      "It replaces semantic table markup with canvas."
+      "Updating only the changed module while preserving the application state",
+      "Automatically reloading the entire page when a source file changes",
+      "Updating the production website without redeployment",
+      "Re-rendering a React component whenever its state changes"
     ],
     1,
-    "Virtualization reduces DOM nodes and layout cost."
+    "Live reloading refreshes the entire page when source files change, unlike hot reloading which may preserve state."
   ),
   subjective(
     11,

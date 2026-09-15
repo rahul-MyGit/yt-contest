@@ -8,8 +8,8 @@ import {
 describe("grading helpers", () => {
   it("grades MCQs against private keys in memory", () => {
     const firstMcq = questions[0];
-    expect(firstMcq.correctOptionId).toBe("a");
-    expect("a" === firstMcq.correctOptionId).toBe(true);
+    expect(firstMcq.correctOptionId).toBe("c");
+    expect("c" === firstMcq.correctOptionId).toBe(true);
     expect("b" === firstMcq.correctOptionId).toBe(false);
   });
 
