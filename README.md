@@ -5,6 +5,7 @@ Production-ready Next.js App Router contest platform for a 90-minute, 60-questio
 ## Architecture
 
 - Next.js App Router handles UI and API routes on Vercel.
+- TanStack Query handles client-side API mutations, result caching, and leaderboard refetching.
 - Auth.js Google OAuth uses the Drizzle adapter and database sessions.
 - Neon PostgreSQL stores durable users, attempts, user submissions, block results, contests, and leaderboard data.
 - The question bank lives in `data/questions.ts`; API routes serialize public question fields without answer keys or rubrics.
@@ -17,7 +18,7 @@ bun install
 cp .env.example .env.local
 ```
 
-Fill the environment variables for Google OAuth, Neon, Upstash, OpenRouter, and Vercel Queue.
+Fill the environment variables for Google OAuth, Neon, and OpenRouter.
 
 ## Google OAuth
 
@@ -39,19 +40,23 @@ bun run db:migrate
 bun run db:seed
 ```
 
-The migration includes Auth.js tables, username uniqueness through `lower(username)`, `UNIQUE(userId, contestId)`, `UNIQUE(attemptId, questionId)`, and `UNIQUE(attemptId, blockNumber)`.
+The migrations include Auth.js tables, username uniqueness through `lower(username)`, `UNIQUE(userId, contestId)`, `UNIQUE(attemptId, questionId)`, and `UNIQUE(attemptId, blockNumber)`. Questions are not stored in PostgreSQL; `submissions.questionId` stores the stable code-backed question id.
 
 ## OpenRouter
 
-Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`. The block submit API sends both subjective answers in one low-temperature request and validates exactly two results before persistence.
+Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`. The section submit API sends both subjective answers in one low-temperature request and validates exactly two results before persistence.
 
-## Contest State Machine
+## Contest Flow
 
 Attempt statuses: `ANSWERING`, `GRADING`, `COMPLETED`, `EXPIRED`.
 
-The frontend timer is visual only. Neon stores `startedAt` and `expiresAt`, and every protected API verifies `expiresAt = startedAt + 90 minutes`.
+- Participants can open any unsubmitted section and answer its 12 questions in any order.
+- In-progress answers are kept in React state and localStorage, with green/saved, blue/unsaved draft, and gray/empty progress states.
+- Submitting a section auto-saves non-empty drafts, grades that section, stores selected MCQ options/code answers, correctness, feedback, and timestamps in Neon, then locks that section.
+- The frontend auto-submits the active local section when the 90-minute timer expires. If the browser is closed, the backend expires the attempt on the next start/result/leaderboard request and only already-submitted sections count.
+- Users can end the contest manually; this locks the attempt and only submitted sections count.
 
-The frontend stores in-progress section answers in localStorage. Submitted sections are persisted in Neon with selected option/code text, correctness, feedback, and timestamps.
+Neon stores `startedAt` and `expiresAt`, and protected APIs enforce the server deadline.
 
 ## Idempotency
 
