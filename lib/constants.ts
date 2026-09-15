@@ -15,8 +15,8 @@ export const CATEGORY_LABELS = {
 } as const;
 
 export const CONTEST_RULES = [
-  "Questions unlock sequentially.",
-  "No skipping, backtracking, or editing submitted answers.",
-  "Each block is graded before the next block opens.",
+  "Each section contains 12 questions.",
+  "Saved answers stay in this browser until the section is submitted.",
+  "Submitted sections cannot be edited.",
   "The server deadline is authoritative and cannot be reset."
 ] as const;

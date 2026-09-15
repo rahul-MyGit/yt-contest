@@ -30,6 +30,18 @@ export const answerInputSchema = z.object({
   answer: z.string().trim().min(1).max(12000)
 });
 
+export const blockSubmissionInputSchema = z.object({
+  answers: z
+    .array(
+      z.object({
+        questionId: z.string().min(1).max(80),
+        answer: z.string().trim().min(1).max(12000),
+        submittedAt: z.string().datetime().optional()
+      })
+    )
+    .max(12)
+});
+
 export const queueMessageSchema = z.object({
   attemptId: z.string().min(1),
   blockNumber: z.number().int().min(1).max(5)

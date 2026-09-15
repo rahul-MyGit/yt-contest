@@ -3,13 +3,23 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { CheckCircle2, Loader2, RefreshCw, Send } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock3,
+  Loader2,
+  Save,
+  Send
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import {
+  BLOCK_COUNT,
   CATEGORY_LABELS,
   CONTEST_RULES,
+  QUESTIONS_PER_BLOCK,
   TOTAL_QUESTIONS
 } from "@/lib/constants";
 import { useNow } from "@/hooks/use-now";
@@ -34,18 +44,59 @@ type Question = {
 
 type AttemptPayload = {
   attemptId: string;
-  status: string;
+  status: "ANSWERING" | "COMPLETED" | "EXPIRED" | "GRADING";
   startedAt: string;
   expiresAt: string;
-  currentQuestion: Question | null;
+  completedBlocks: number;
+  submittedBlocks: number[];
+  currentBlock: number | null;
+  sections: Array<{ blockNumber: number; questions: Question[] }>;
 };
+
+type SavedBlock = {
+  answers: Record<string, string>;
+  savedAt: Record<string, string>;
+};
+
+function storageKey(attemptId: string, blockNumber: number) {
+  return `contest:${attemptId}:block:${blockNumber}:answers`;
+}
+
+function readSavedBlock(attemptId: string, blockNumber: number): SavedBlock {
+  if (typeof window === "undefined") return { answers: {}, savedAt: {} };
+  const raw = window.localStorage.getItem(storageKey(attemptId, blockNumber));
+  if (!raw) return { answers: {}, savedAt: {} };
+  try {
+    const parsed = JSON.parse(raw) as Partial<SavedBlock>;
+    return {
+      answers: parsed.answers ?? {},
+      savedAt: parsed.savedAt ?? {}
+    };
+  } catch {
+    return { answers: {}, savedAt: {} };
+  }
+}
+
+function writeSavedBlock(
+  attemptId: string,
+  blockNumber: number,
+  block: SavedBlock
+) {
+  window.localStorage.setItem(
+    storageKey(attemptId, blockNumber),
+    JSON.stringify(block)
+  );
+}
 
 export function ContestClient() {
   const [attempt, setAttempt] = useState<AttemptPayload | null>(null);
-  const [answer, setAnswer] = useState("");
-  const [selected, setSelected] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState<SavedBlock>({ answers: {}, savedAt: {} });
+  const [activeBlock, setActiveBlock] = useState<number | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [confirmingSubmit, setConfirmingSubmit] = useState(false);
+  const [confirmingEnd, setConfirmingEnd] = useState(false);
   const [pending, setPending] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [blockResult, setBlockResult] = useState<{
     correct: number;
@@ -62,6 +113,43 @@ export function ContestClient() {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }, [attempt, now]);
 
+  const savedCount = useMemo(() => {
+    const questions = activeQuestions();
+    return questions.filter((question) => isSaved(question.id)).length;
+  }, [attempt, activeBlock, drafts, saved]);
+
+  function activeQuestions() {
+    if (!attempt || !activeBlock) return [];
+    return (
+      attempt.sections.find((section) => section.blockNumber === activeBlock)
+        ?.questions ?? []
+    );
+  }
+
+  function hydrateLocalState(
+    nextAttempt: AttemptPayload,
+    blockNumber = nextAttempt.currentBlock
+  ) {
+    if (!blockNumber) {
+      setDrafts({});
+      setSaved({ answers: {}, savedAt: {} });
+      setActiveBlock(null);
+      return;
+    }
+    const nextSaved = readSavedBlock(nextAttempt.attemptId, blockNumber);
+    setActiveBlock(blockNumber);
+    setSaved(nextSaved);
+    setDrafts(nextSaved.answers);
+    setActiveIndex(0);
+  }
+
+  function selectBlock(blockNumber: number) {
+    if (!attempt || attempt.submittedBlocks.includes(blockNumber)) return;
+    hydrateLocalState(attempt, blockNumber);
+    setError("");
+    setBlockResult(null);
+  }
+
   async function start() {
     setPending(true);
     setError("");
@@ -73,167 +161,529 @@ export function ContestClient() {
       return;
     }
     setAttempt(body);
-    setAnswer("");
-    setSelected("");
+    setBlockResult(null);
+    hydrateLocalState(body);
   }
 
-  async function submit() {
-    if (!attempt?.currentQuestion) return;
+  function setDraft(questionId: string, value: string) {
+    setDrafts((current) => ({ ...current, [questionId]: value }));
+  }
+
+  function isSaved(questionId: string) {
+    const draft = drafts[questionId]?.trim() ?? "";
+    return draft.length > 0 && saved.answers[questionId] === drafts[questionId];
+  }
+
+  function progressState(questionId: string) {
+    const draft = drafts[questionId]?.trim() ?? "";
+    if (!draft) return "empty";
+    return isSaved(questionId) ? "saved" : "draft";
+  }
+
+  function saveQuestion(questionId: string) {
+    if (!attempt || !activeBlock) return;
+    const value = drafts[questionId]?.trim() ?? "";
+    if (!value) return;
+    const nextSaved = {
+      answers: { ...saved.answers, [questionId]: drafts[questionId] },
+      savedAt: { ...saved.savedAt, [questionId]: new Date().toISOString() }
+    };
+    setSaved(nextSaved);
+    writeSavedBlock(attempt.attemptId, activeBlock, nextSaved);
+  }
+
+  function savedWithDrafts() {
+    if (!attempt) return saved;
+    const questions = activeQuestions();
+    const now = new Date().toISOString();
+    const nextSaved: SavedBlock = {
+      answers: { ...saved.answers },
+      savedAt: { ...saved.savedAt }
+    };
+    for (const question of questions) {
+      const draft = drafts[question.id]?.trim();
+      if (!draft) continue;
+      nextSaved.answers[question.id] = drafts[question.id];
+      nextSaved.savedAt[question.id] = nextSaved.savedAt[question.id] ?? now;
+    }
+    return nextSaved;
+  }
+
+  async function submitBlock() {
+    if (!attempt || !activeBlock) return;
+    const nextSaved = savedWithDrafts();
+    setSaved(nextSaved);
+    writeSavedBlock(attempt.attemptId, activeBlock, nextSaved);
+    setConfirmingSubmit(false);
     setPending(true);
-    setConfirming(false);
     setError("");
-    const response = await fetch(`/api/attempts/${attempt.attemptId}/answers`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        questionId: attempt.currentQuestion.id,
-        answer: attempt.currentQuestion.type === "MCQ" ? selected : answer
-      })
-    });
+    const response = await fetch(
+      `/api/attempts/${attempt.attemptId}/blocks/${activeBlock}/submit`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          answers: activeQuestions()
+            .filter((question) => {
+              const answer = nextSaved.answers[question.id]?.trim();
+              return Boolean(answer);
+            })
+            .map((question) => ({
+              questionId: question.id,
+              answer: nextSaved.answers[question.id],
+              submittedAt: nextSaved.savedAt[question.id]
+            }))
+        })
+      }
+    );
     const body = await response.json();
     setPending(false);
     if (!response.ok) {
-      setError(body.message ?? "Submission failed.");
+      setError(body.message ?? "Section submission failed.");
       return;
     }
-    if (body.status === "GRADING") {
-      setAttempt({ ...attempt, status: "GRADING", currentQuestion: null });
-      return;
-    }
-    setAttempt({
-      ...attempt,
-      status: "ANSWERING",
-      currentQuestion: body.nextQuestion
-    });
-    setSelected("");
-    setAnswer("");
-  }
-
-  async function checkStatus() {
-    if (!attempt) return;
-    setPending(true);
-    const response = await fetch(`/api/attempts/${attempt.attemptId}/status`);
-    const body = await response.json();
-    setPending(false);
-    if (!response.ok) {
-      setError(body.message ?? "Status check failed.");
-      return;
-    }
+    window.localStorage.removeItem(storageKey(attempt.attemptId, activeBlock));
     setBlockResult(body.blockResult);
-    setAttempt({
+    const nextAttempt: AttemptPayload = {
       ...attempt,
       status: body.status,
-      currentQuestion: body.nextQuestion ?? null
+      completedBlocks: body.completedBlocks,
+      submittedBlocks: body.submittedBlocks,
+      currentBlock: body.nextBlock,
+      sections: body.sections
+    };
+    setAttempt(nextAttempt);
+    hydrateLocalState(nextAttempt);
+  }
+
+  async function endContest() {
+    if (!attempt) return;
+    setConfirmingEnd(false);
+    setPending(true);
+    setError("");
+    const response = await fetch(`/api/attempts/${attempt.attemptId}/end`, {
+      method: "POST"
+    });
+    const body = await response.json();
+    setPending(false);
+    if (!response.ok) {
+      setError(body.message ?? "Could not end contest.");
+      return;
+    }
+    if (attempt.currentBlock) {
+      window.localStorage.removeItem(
+        storageKey(attempt.attemptId, activeBlock ?? attempt.currentBlock)
+      );
+    }
+    setAttempt({
+      ...attempt,
+      status: "COMPLETED",
+      completedBlocks: body.completedBlocks,
+      submittedBlocks: attempt.submittedBlocks,
+      currentBlock: null,
+      sections: attempt.sections
     });
   }
 
   if (!attempt) {
     return <ContestIntro pending={pending} error={error} onStart={start} />;
   }
-  if (attempt.status === "GRADING") {
-    return (
-      <GradingScreen
-        pending={pending}
-        onCheck={checkStatus}
-        result={blockResult}
-      />
-    );
-  }
-  if (!attempt.currentQuestion) {
+
+  if (!activeBlock || attempt.status === "COMPLETED") {
     return <FinalResult attemptId={attempt.attemptId} />;
   }
-  const question = attempt.currentQuestion;
-  const progress = (question.order / TOTAL_QUESTIONS) * 100;
-  const canSubmit =
-    question.type === "MCQ" ? Boolean(selected) : answer.trim().length > 0;
+
+  const questions = activeQuestions();
+  const completedQuestions =
+    attempt.completedBlocks * QUESTIONS_PER_BLOCK + savedCount;
+  const progress = (completedQuestions / TOTAL_QUESTIONS) * 100;
+  const activeQuestion = questions[activeIndex] ?? questions[0];
+  const answerCount = questions.filter((question) => {
+    const answer =
+      drafts[question.id]?.trim() || saved.answers[question.id]?.trim() || "";
+    return Boolean(answer);
+  }).length;
+  const unansweredCount = QUESTIONS_PER_BLOCK - answerCount;
+  const unsavedDraftCount = questions.filter((question) => {
+    const draft = drafts[question.id]?.trim() ?? "";
+    return draft.length > 0 && !isSaved(question.id);
+  }).length;
+
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>
-            Question {question.order} of {TOTAL_QUESTIONS}
-          </span>
-          <span>
-            {CATEGORY_LABELS[question.category]} · Block {question.blockNumber}
-          </span>
-          <span>Remaining {remaining}</span>
-        </div>
-        <Progress value={progress} />
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <h1 className="text-2xl font-semibold leading-relaxed">
-          {question.prompt}
-        </h1>
-        {question.type === "MCQ" ? (
-          <div className="grid gap-3">
-            {question.options?.map((option) => (
-              <button
-                key={option.id}
-                disabled={pending}
-                onClick={() => setSelected(option.id)}
-                className={`rounded-lg border p-4 text-left transition focus-visible:ring-2 ${
-                  selected === option.id
-                    ? "border-primary bg-primary/15"
-                    : "bg-secondary/40 hover:bg-secondary"
-                }`}
-              >
-                <span className="font-semibold uppercase">{option.id}.</span>{" "}
-                {option.label}
-              </button>
-            ))}
+    <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+        <section className="rounded-lg border border-white/60 bg-white/85 p-4 text-slate-950 shadow-[0_18px_50px_rgba(15,23,42,0.08)] backdrop-blur">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
+                Section
+              </p>
+              <h1 className="text-2xl font-semibold">
+                {activeBlock} of {BLOCK_COUNT}
+              </h1>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-md bg-slate-950 px-3 py-2 text-sm font-semibold text-white">
+              <Clock3 className="h-4 w-4" />
+              {remaining}
+            </div>
           </div>
-        ) : (
-          <div className="overflow-hidden rounded-lg border">
-            <Monaco
-              height="360px"
-              language={question.codeLanguage ?? "typescript"}
-              theme="vs-dark"
-              value={answer}
-              onChange={(value) => setAnswer(value ?? "")}
-              options={{
-                minimap: { enabled: false },
-                fontSize: 14,
-                wordWrap: "on"
-              }}
-            />
+          <div className="mb-3 flex items-center justify-between text-sm text-slate-600">
+            <span>Saved progress</span>
+            <span>
+              {savedCount}/{QUESTIONS_PER_BLOCK}
+            </span>
           </div>
-        )}
-        {error ? <p className="text-sm text-red-300">{error}</p> : null}
+          <Progress value={progress} />
+          <SectionDots
+            activeBlock={activeBlock}
+            submittedBlocks={attempt.submittedBlocks}
+            onSelect={selectBlock}
+          />
+        </section>
+
+        <section className="rounded-lg border border-white/60 bg-white/85 p-4 shadow-[0_18px_50px_rgba(15,23,42,0.08)] backdrop-blur">
+          <ProgressDots
+            questions={questions}
+            activeQuestionId={activeQuestion.id}
+            stateFor={progressState}
+            onSelect={(index) => setActiveIndex(index)}
+          />
+          {blockResult ? (
+            <p className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+              Last section: {blockResult.correct} correct, {blockResult.wrong}{" "}
+              wrong.
+            </p>
+          ) : null}
+        </section>
+
         <Button
-          disabled={!canSubmit || pending}
-          onClick={() => setConfirming(true)}
+          size="lg"
+          disabled={pending}
+          onClick={() => setConfirmingSubmit(true)}
+          className="h-12 w-full bg-slate-950 text-white hover:bg-slate-800"
         >
           {pending ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <Send className="h-4 w-4" />
           )}
-          Submit
+          Submit Section
         </Button>
-      </CardContent>
-      <AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
+        <Button
+          variant="secondary"
+          disabled={pending}
+          onClick={() => setConfirmingEnd(true)}
+          className="h-12 w-full border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+        >
+          End Contest
+        </Button>
+        {error ? (
+          <p className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+            {error}
+          </p>
+        ) : null}
+      </aside>
+
+      <QuestionPanel
+        question={activeQuestion}
+        value={drafts[activeQuestion.id] ?? ""}
+        pending={pending}
+        status={progressState(activeQuestion.id)}
+        activeIndex={activeIndex}
+        total={questions.length}
+        onChange={(value) => setDraft(activeQuestion.id, value)}
+        onSave={() => saveQuestion(activeQuestion.id)}
+        onPrevious={() => setActiveIndex((index) => Math.max(0, index - 1))}
+        onNext={() =>
+          setActiveIndex((index) => Math.min(questions.length - 1, index + 1))
+        }
+      />
+      <AlertDialog.Root
+        open={confirmingSubmit}
+        onOpenChange={setConfirmingSubmit}
+      >
         <AlertDialog.Portal>
-          <AlertDialog.Overlay className="fixed inset-0 bg-black/70" />
-          <AlertDialog.Content className="fixed left-1/2 top-1/2 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-card p-6 shadow-contest">
-            <AlertDialog.Title className="text-lg font-semibold">
-              Submit this answer?
+          <AlertDialog.Overlay className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm" />
+          <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg border border-white/70 bg-white p-6 text-slate-950 shadow-[0_24px_80px_rgba(15,23,42,0.24)]">
+            <AlertDialog.Title className="text-2xl font-semibold">
+              Submit this section?
             </AlertDialog.Title>
-            <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
-              You cannot edit or revisit this answer after submission.
+            <AlertDialog.Description className="mt-3 text-sm leading-6 text-slate-600">
+              Once submitted, this section cannot be reopened or edited. Unsaved
+              selected answers will be saved automatically before submission.
+              Unanswered questions will be counted as wrong.
             </AlertDialog.Description>
-            <div className="mt-6 flex justify-end gap-3">
+            <div className="mt-5 grid gap-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
+              <div className="flex justify-between">
+                <span>Answered</span>
+                <span className="font-semibold">
+                  {answerCount}/{QUESTIONS_PER_BLOCK}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Unsaved drafts</span>
+                <span className="font-semibold">{unsavedDraftCount}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Unanswered</span>
+                <span className="font-semibold">{unansweredCount}</span>
+              </div>
+            </div>
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
               <AlertDialog.Cancel asChild>
-                <Button variant="secondary">Cancel</Button>
+                <Button
+                  variant="secondary"
+                  className="bg-slate-100 text-slate-700 hover:bg-slate-200"
+                >
+                  Keep Editing
+                </Button>
               </AlertDialog.Cancel>
               <AlertDialog.Action asChild>
-                <Button onClick={submit}>Submit</Button>
+                <Button
+                  onClick={submitBlock}
+                  className="bg-slate-950 text-white hover:bg-slate-800"
+                >
+                  <Send className="h-4 w-4" />
+                  Submit Section
+                </Button>
               </AlertDialog.Action>
             </div>
           </AlertDialog.Content>
         </AlertDialog.Portal>
       </AlertDialog.Root>
-    </Card>
+      <AlertDialog.Root open={confirmingEnd} onOpenChange={setConfirmingEnd}>
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm" />
+          <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg border border-white/70 bg-white p-6 text-slate-950 shadow-[0_24px_80px_rgba(15,23,42,0.24)]">
+            <AlertDialog.Title className="text-2xl font-semibold">
+              End contest?
+            </AlertDialog.Title>
+            <AlertDialog.Description className="mt-3 text-sm leading-6 text-slate-600">
+              Once you end the contest, you will not be able to attempt it
+              again. Your score will only include sections you already
+              submitted.
+            </AlertDialog.Description>
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
+              <AlertDialog.Cancel asChild>
+                <Button
+                  variant="secondary"
+                  className="bg-slate-100 text-slate-700 hover:bg-slate-200"
+                >
+                  Keep Contest Open
+                </Button>
+              </AlertDialog.Cancel>
+              <AlertDialog.Action asChild>
+                <Button
+                  onClick={endContest}
+                  className="bg-rose-600 text-white hover:bg-rose-500"
+                >
+                  End Contest
+                </Button>
+              </AlertDialog.Action>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
+    </div>
   );
+}
+
+function ProgressDots({
+  questions,
+  activeQuestionId,
+  stateFor,
+  onSelect
+}: {
+  questions: Question[];
+  activeQuestionId: string;
+  stateFor: (questionId: string) => "empty" | "draft" | "saved";
+  onSelect: (index: number) => void;
+}) {
+  return (
+    <div className="grid grid-cols-4 gap-2">
+      {questions.map((question, index) => {
+        const state = stateFor(question.id);
+        const active = question.id === activeQuestionId;
+        const className =
+          state === "saved"
+            ? "border-emerald-400 bg-emerald-500 text-white"
+            : state === "draft"
+              ? "border-sky-400 bg-sky-500 text-white"
+              : "border-slate-200 bg-slate-100 text-slate-500";
+        return (
+          <button
+            key={question.id}
+            onClick={() => onSelect(index)}
+            className={`grid h-10 place-items-center rounded-md border text-sm font-semibold transition hover:-translate-y-0.5 ${className} ${
+              active ? "ring-2 ring-slate-950 ring-offset-2" : ""
+            }`}
+            title={`Question ${question.order}`}
+          >
+            {question.order}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SectionDots({
+  activeBlock,
+  submittedBlocks,
+  onSelect
+}: {
+  activeBlock: number;
+  submittedBlocks: number[];
+  onSelect: (blockNumber: number) => void;
+}) {
+  return (
+    <div className="mt-4 grid grid-cols-5 gap-2">
+      {Array.from({ length: BLOCK_COUNT }, (_, index) => index + 1).map(
+        (block) => {
+          const submitted = submittedBlocks.includes(block);
+          return (
+            <button
+              key={block}
+              type="button"
+              disabled={submitted}
+              onClick={() => onSelect(block)}
+              className={`h-9 rounded-md border text-sm font-semibold transition ${
+                block === activeBlock
+                  ? "border-slate-950 bg-slate-950 text-white"
+                  : submitted
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                    : "border-slate-200 bg-slate-100 text-slate-500 hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
+              }`}
+              title={`Section ${block}`}
+            >
+              {block}
+            </button>
+          );
+        }
+      )}
+    </div>
+  );
+}
+
+function QuestionPanel({
+  question,
+  value,
+  pending,
+  status,
+  activeIndex,
+  total,
+  onChange,
+  onSave,
+  onPrevious,
+  onNext
+}: {
+  question: Question;
+  value: string;
+  pending: boolean;
+  status: "empty" | "draft" | "saved";
+  activeIndex: number;
+  total: number;
+  onChange: (value: string) => void;
+  onSave: () => void;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  const canSave = value.trim().length > 0 && status !== "saved" && !pending;
+  return (
+    <section className="min-h-[650px] rounded-lg border border-white/70 bg-white p-5 text-slate-950 shadow-[0_22px_70px_rgba(15,23,42,0.1)] sm:p-7">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
+        <span className="rounded-md bg-teal-50 px-3 py-1.5 font-semibold text-teal-700">
+          {CATEGORY_LABELS[question.category]}
+        </span>
+        <StatusLabel status={status} />
+      </div>
+      <p className="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-slate-400">
+        Question {question.order}
+      </p>
+      <h2 className="mb-7 max-w-4xl text-2xl font-semibold leading-snug text-slate-950">
+        {question.prompt}
+      </h2>
+      {question.type === "MCQ" ? (
+        <div className="grid gap-3">
+          {question.options?.map((option) => (
+            <button
+              key={option.id}
+              disabled={pending}
+              onClick={() => onChange(option.id)}
+              className={`rounded-lg border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 ${
+                value === option.id
+                  ? "border-teal-500 bg-teal-50 text-teal-950"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-white"
+              }`}
+            >
+              <span className="mr-3 inline-grid h-8 w-8 place-items-center rounded-md bg-white font-semibold uppercase shadow-sm">
+                {option.id}
+              </span>
+              <span>{option.label}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-slate-200">
+          <Monaco
+            height="430px"
+            language={question.codeLanguage ?? "typescript"}
+            theme="vs-dark"
+            value={value}
+            onChange={(nextValue) => onChange(nextValue ?? "")}
+            options={{
+              minimap: { enabled: false },
+              fontSize: 14,
+              wordWrap: "on"
+            }}
+          />
+        </div>
+      )}
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
+        <Button
+          variant="secondary"
+          disabled={activeIndex === 0}
+          onClick={onPrevious}
+          className="bg-slate-100 text-slate-700 hover:bg-slate-200"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Previous
+        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button
+            variant="secondary"
+            disabled={!canSave}
+            onClick={onSave}
+            className="bg-teal-600 text-white hover:bg-teal-500"
+          >
+            <Save className="h-4 w-4" />
+            Save
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={activeIndex === total - 1}
+            onClick={onNext}
+            className="bg-slate-950 text-white hover:bg-slate-800"
+          >
+            Next
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function StatusLabel({ status }: { status: "empty" | "draft" | "saved" }) {
+  if (status === "saved") {
+    return <span className="font-semibold text-emerald-600">Saved</span>;
+  }
+  if (status === "draft") {
+    return (
+      <span className="font-semibold text-sky-600">Selected, not saved</span>
+    );
+  }
+  return <span className="font-semibold text-slate-400">Not selected</span>;
 }
 
 function ContestIntro({
@@ -246,31 +696,38 @@ function ContestIntro({
   onStart: () => void;
 }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-      <Card>
-        <CardHeader>
-          <p className="text-sm font-semibold text-primary">
-            90 minutes · 60 questions · 5 blocks
+    <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+      <section className="rounded-lg border border-white/70 bg-white p-7 text-slate-950 shadow-[0_22px_70px_rgba(15,23,42,0.1)]">
+        <div>
+          <p className="text-sm font-semibold text-teal-700">
+            90 minutes · 60 questions · 5 sections
           </p>
-          <h1 className="text-4xl font-bold">S30 Technical Contest</h1>
-          <p className="text-muted-foreground">
-            Frontend, Backend, DevOps, Web3/Solana, and AI. One question at a
-            time. No edits after submission.
+          <h1 className="mt-3 text-5xl font-semibold tracking-normal">
+            S30 Technical Contest
+          </h1>
+          <p className="mt-4 max-w-2xl text-slate-600">
+            Work through 12 questions at a time. Save answers locally, then
+            submit the whole section for grading.
           </p>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        </div>
+        <div className="mt-8 space-y-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {Object.values(CATEGORY_LABELS).map((label) => (
               <span
                 key={label}
-                className="rounded-md border bg-secondary/50 px-3 py-2 text-center text-sm"
+                className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-center text-sm font-medium text-slate-600"
               >
                 {label}
               </span>
             ))}
           </div>
           {error ? <p className="text-sm text-red-300">{error}</p> : null}
-          <Button size="lg" onClick={onStart} disabled={pending}>
+          <Button
+            size="lg"
+            onClick={onStart}
+            disabled={pending}
+            className="bg-slate-950 text-white hover:bg-slate-800"
+          >
             {pending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -278,63 +735,25 @@ function ContestIntro({
             )}
             Start or Resume Contest
           </Button>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <h2 className="text-xl font-semibold">Rules</h2>
-        </CardHeader>
-        <CardContent>
-          <ul className="space-y-3 text-sm text-muted-foreground">
+        </div>
+      </section>
+      <section className="rounded-lg border border-white/70 bg-white/80 p-6 text-slate-950 shadow-[0_22px_70px_rgba(15,23,42,0.08)] backdrop-blur">
+        <h2 className="text-xl font-semibold">Rules</h2>
+        <div className="mt-5">
+          <ul className="space-y-3 text-sm text-slate-600">
             {CONTEST_RULES.map((rule) => (
               <li key={rule}>{rule}</li>
             ))}
           </ul>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
-  );
-}
-
-function GradingScreen({
-  pending,
-  onCheck,
-  result
-}: {
-  pending: boolean;
-  onCheck: () => void;
-  result: { correct: number; wrong: number } | null;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <h1 className="text-2xl font-semibold">Block grading in progress</h1>
-        <p className="text-muted-foreground">
-          Subjective answers are being evaluated. Use the button when you are
-          ready to continue.
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {result ? (
-          <p className="rounded-md border bg-secondary p-4">
-            Last block: {result.correct} correct, {result.wrong} wrong.
-          </p>
-        ) : null}
-        <Button onClick={onCheck} disabled={pending}>
-          {pending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
-          )}
-          Check Status
-        </Button>
-      </CardContent>
-    </Card>
   );
 }
 
 function FinalResult({ attemptId }: { attemptId: string }) {
   const [result, setResult] = useState<null | {
+    rank: number | null;
     correctCount: number;
     wrongCount: number;
     completedBlocks: number;
@@ -356,7 +775,13 @@ function FinalResult({ attemptId }: { attemptId: string }) {
       <CardContent className="space-y-4">
         {result ? (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div className="rounded-md border bg-secondary/40 p-4">
+                <p className="text-sm text-muted-foreground">Rank</p>
+                <p className="text-2xl font-semibold">
+                  {result.rank ? `#${result.rank}` : "-"}
+                </p>
+              </div>
               <div className="rounded-md border bg-secondary/40 p-4">
                 <p className="text-sm text-muted-foreground">Correct</p>
                 <p className="text-2xl font-semibold">{result.correctCount}</p>
@@ -378,7 +803,7 @@ function FinalResult({ attemptId }: { attemptId: string }) {
                   key={block.blockNumber}
                   className="rounded-md border p-3 text-sm"
                 >
-                  <p className="font-semibold">Block {block.blockNumber}</p>
+                  <p className="font-semibold">Section {block.blockNumber}</p>
                   <p className="text-muted-foreground">
                     {block.correct} correct · {block.wrong} wrong
                   </p>
@@ -387,7 +812,7 @@ function FinalResult({ attemptId }: { attemptId: string }) {
             </div>
           </>
         ) : (
-          <div className="h-28 animate-pulse rounded-md bg-secondary" />
+          <p className="text-muted-foreground">Loading result...</p>
         )}
       </CardContent>
     </Card>

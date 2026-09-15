@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
-import { attempts } from "@/db/schema";
-import { redis } from "@/lib/redis";
-import { keys } from "@/lib/contest/redis-keys";
+import { attempts, users } from "@/db/schema";
+import { leaderboardScore } from "@/lib/contest/leaderboard";
+import { secondsBetween } from "@/lib/utils";
 
 export async function GET(
   request: Request,
@@ -17,27 +17,48 @@ export async function GET(
     Math.max(1, Number(searchParams.get("limit") ?? 50))
   );
   const start = (page - 1) * limit;
-  const end = start + limit - 1;
-  const ids = (await redis.zrange(keys.leaderboard(contestId), start, end, {
-    rev: true
-  })) as string[];
-  const rows = await Promise.all(
-    ids.map(async (attemptId, index) => {
-      const data = await redis.hgetall<Record<string, string>>(
-        keys.leaderboardEntry(attemptId)
+  const rowsFromDb = await db
+    .select({
+      attemptId: attempts.id,
+      username: users.username,
+      correctCount: attempts.correctCount,
+      wrongCount: attempts.wrongCount,
+      completedBlocks: attempts.completedBlocks,
+      startedAt: attempts.startedAt,
+      completedAt: attempts.completedAt,
+      status: attempts.status
+    })
+    .from(attempts)
+    .innerJoin(users, eq(users.id, attempts.userId))
+    .where(eq(attempts.contestId, contestId));
+  const rankedRows = rowsFromDb
+    .map((row) => {
+      const durationSeconds = secondsBetween(
+        row.startedAt,
+        row.completedAt ?? new Date()
       );
       return {
-        rank: start + index + 1,
-        attemptId,
-        username: data?.username ?? "anonymous",
-        correctCount: Number(data?.correctCount ?? 0),
-        wrongCount: Number(data?.wrongCount ?? 0),
-        completedBlocks: Number(data?.completedBlocks ?? 0),
-        status: data?.status ?? "ANSWERING",
-        durationSeconds: Number(data?.durationSeconds ?? 0)
+        ...row,
+        durationSeconds,
+        score: leaderboardScore({
+          correctCount: row.correctCount,
+          completedBlocks: row.completedBlocks,
+          durationSeconds,
+          completedAt: row.completedAt
+        })
       };
     })
-  );
+    .sort((a, b) => b.score - a.score);
+  const rows = rankedRows.slice(start, start + limit).map((row, index) => ({
+    rank: start + index + 1,
+    attemptId: row.attemptId,
+    username: row.username ?? "anonymous",
+    correctCount: row.correctCount,
+    wrongCount: row.wrongCount,
+    completedBlocks: row.completedBlocks,
+    status: row.status,
+    durationSeconds: row.durationSeconds
+  }));
   const session = await auth();
   let currentParticipantRank: number | null = null;
   if (session?.user?.id) {
@@ -52,11 +73,8 @@ export async function GET(
       )
       .limit(1);
     if (attempt) {
-      const rank = await redis.zrevrank(
-        keys.leaderboard(contestId),
-        attempt.id
-      );
-      currentParticipantRank = typeof rank === "number" ? rank + 1 : null;
+      const rank = rankedRows.findIndex((row) => row.attemptId === attempt.id);
+      currentParticipantRank = rank >= 0 ? rank + 1 : null;
     }
   }
   return Response.json({

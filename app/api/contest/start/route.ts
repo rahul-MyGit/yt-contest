@@ -1,16 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { attempts, users } from "@/db/schema";
-import { getQuestionByIndex, publicQuestion } from "@/data/questions";
+import { attempts, blockResults, users } from "@/db/schema";
+import { getBlockQuestions, publicQuestion } from "@/data/questions";
 import { env } from "@/lib/env";
 import { requireUser } from "@/lib/api/authz";
 import { jsonError } from "@/lib/utils";
-import {
-  initializeAttemptState,
-  readAttemptState
-} from "@/lib/contest/redis-state";
-import { updateLeaderboard } from "@/lib/contest/leaderboard";
-import { resolveAttemptPresentation } from "@/lib/contest/pure";
+import { BLOCK_COUNT } from "@/lib/constants";
 
 export async function POST() {
   const authResult = await requireUser();
@@ -55,44 +50,32 @@ export async function POST() {
   if (!attempt)
     return jsonError("Unable to create attempt.", 500, "ATTEMPT_CREATE_FAILED");
 
-  const existingState = await readAttemptState(attempt.id);
-  if (!existingState) {
-    await initializeAttemptState(attempt.id, {
-      currentQuestionIndex: attempt.currentQuestionIndex,
-      currentBlock: Math.floor(attempt.currentQuestionIndex / 12) + 1,
-      completedBlocks: attempt.completedBlocks,
-      status: attempt.status,
-      startedAt: attempt.startedAt.toISOString(),
-      expiresAt: attempt.expiresAt.toISOString()
-    });
-  }
-  const presentation = resolveAttemptPresentation({
-    dbCurrentQuestionIndex: attempt.currentQuestionIndex,
-    dbStatus: attempt.status,
-    liveState: existingState
-      ? {
-          currentQuestionIndex: existingState.currentQuestionIndex,
-          status: existingState.status
-        }
-      : null
+  const submittedRows = await db
+    .select({ blockNumber: blockResults.blockNumber })
+    .from(blockResults)
+    .where(eq(blockResults.attemptId, attempt.id));
+  const submittedBlocks = submittedRows.map((row) => row.blockNumber);
+  const currentBlock =
+    attempt.status === "COMPLETED"
+      ? null
+      : (Array.from({ length: BLOCK_COUNT }, (_, index) => index + 1).find(
+          (block) => !submittedBlocks.includes(block)
+        ) ?? null);
+  const sections = Array.from({ length: BLOCK_COUNT }, (_, index) => {
+    const blockNumber = index + 1;
+    return {
+      blockNumber,
+      questions: getBlockQuestions(blockNumber).map(publicQuestion)
+    };
   });
-  await updateLeaderboard({
-    contestId: attempt.contestId,
-    attemptId: attempt.id,
-    username: profile.username,
-    correctCount: attempt.correctCount,
-    wrongCount: attempt.wrongCount,
-    completedBlocks: attempt.completedBlocks,
-    startedAt: attempt.startedAt,
-    completedAt: attempt.completedAt,
-    status: attempt.status
-  });
-  const question = getQuestionByIndex(presentation.currentQuestionIndex);
   return Response.json({
     attemptId: attempt.id,
-    status: presentation.status,
+    status: attempt.status,
     startedAt: attempt.startedAt,
     expiresAt: attempt.expiresAt,
-    currentQuestion: question ? publicQuestion(question) : null
+    completedBlocks: attempt.completedBlocks,
+    submittedBlocks,
+    currentBlock,
+    sections
   });
 }

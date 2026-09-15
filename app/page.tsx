@@ -12,19 +12,19 @@ export default async function HomePage() {
   return (
     <>
       <Header signedIn={Boolean(session?.user)} />
-      <main className="mx-auto max-w-6xl px-4 py-10">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
         {session?.user ? (
           <>
             <UsernameModal required={!profile?.username} />
             <ContestClient />
           </>
         ) : (
-          <div className="rounded-lg border bg-card p-8 shadow-contest">
-            <p className="text-sm font-semibold text-primary">
+          <div className="rounded-lg border border-white/70 bg-white p-8 text-slate-950 shadow-[0_22px_70px_rgba(15,23,42,0.1)]">
+            <p className="text-sm font-semibold text-teal-700">
               Google sign-in required
             </p>
             <h1 className="mt-3 text-4xl font-bold">S30 Technical Contest</h1>
-            <p className="mt-3 max-w-2xl text-muted-foreground">
+            <p className="mt-3 max-w-2xl text-slate-600">
               Sign in to choose a username, start the 90-minute contest, and
               join the unified leaderboard.
             </p>
