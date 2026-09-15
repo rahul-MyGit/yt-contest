@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import {
   ArrowLeft,
@@ -58,6 +59,38 @@ type SavedBlock = {
   savedAt: Record<string, string>;
 };
 
+type BlockSubmitPayload = {
+  autoSubmit?: boolean;
+  answers: Array<{
+    questionId: string;
+    answer: string;
+    submittedAt?: string;
+  }>;
+};
+
+type BlockSubmitResult = {
+  status: AttemptPayload["status"];
+  blockResult: { correct: number; wrong: number };
+  completedBlocks: number;
+  submittedBlocks: number[];
+  nextBlock: number | null;
+  sections: AttemptPayload["sections"];
+};
+
+type EndContestResult = {
+  status: AttemptPayload["status"];
+  completedBlocks: number;
+};
+
+type FinalResultPayload = {
+  rank: number | null;
+  correctCount: number;
+  wrongCount: number;
+  completedBlocks: number;
+  durationSeconds: number;
+  blocks: Array<{ blockNumber: number; correct: number; wrong: number }>;
+};
+
 function storageKey(attemptId: string, blockNumber: number) {
   return `contest:${attemptId}:block:${blockNumber}:answers`;
 }
@@ -88,7 +121,58 @@ function writeSavedBlock(
   );
 }
 
+async function parseJsonResponse<T>(
+  response: Response,
+  fallbackMessage: string
+): Promise<T> {
+  const body = await response.json();
+  if (!response.ok) {
+    throw new Error(body.message ?? fallbackMessage);
+  }
+  return body;
+}
+
+async function startContest() {
+  return parseJsonResponse<AttemptPayload>(
+    await fetch("/api/contest/start", { method: "POST" }),
+    "Could not start contest."
+  );
+}
+
+async function submitContestBlock(input: {
+  attemptId: string;
+  blockNumber: number;
+  payload: BlockSubmitPayload;
+}) {
+  return parseJsonResponse<BlockSubmitResult>(
+    await fetch(
+      `/api/attempts/${input.attemptId}/blocks/${input.blockNumber}/submit`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input.payload)
+      }
+    ),
+    "Section submission failed."
+  );
+}
+
+async function endContestRequest(attemptId: string) {
+  return parseJsonResponse<EndContestResult>(
+    await fetch(`/api/attempts/${attemptId}/end`, { method: "POST" }),
+    "Could not end contest."
+  );
+}
+
+async function fetchFinalResult(attemptId: string) {
+  return parseJsonResponse<FinalResultPayload>(
+    await fetch(`/api/attempts/${attemptId}/result`),
+    "Could not load result."
+  );
+}
+
 export function ContestClient() {
+  const queryClient = useQueryClient();
   const [attempt, setAttempt] = useState<AttemptPayload | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState<SavedBlock>({ answers: {}, savedAt: {} });
@@ -97,7 +181,6 @@ export function ContestClient() {
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   const [autoSubmitted, setAutoSubmitted] = useState(false);
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [blockResult, setBlockResult] = useState<{
     correct: number;
@@ -105,6 +188,78 @@ export function ContestClient() {
   } | null>(null);
   const now = useNow();
   const autoSubmitRef = useRef<(() => void) | null>(null);
+  const startMutation = useMutation({
+    mutationFn: startContest,
+    onSuccess: (body) => {
+      queryClient.setQueryData(["contest-attempt"], body);
+      setAttempt(body);
+      setBlockResult(null);
+      setAutoSubmitted(false);
+      hydrateLocalState(body);
+    },
+    onError: (mutationError) => {
+      setError(mutationError.message);
+    }
+  });
+  const submitMutation = useMutation({
+    mutationFn: submitContestBlock,
+    onSuccess: (body, variables) => {
+      window.localStorage.removeItem(
+        storageKey(variables.attemptId, variables.blockNumber)
+      );
+      setBlockResult(body.blockResult);
+      setAttempt((current) => {
+        if (!current) return current;
+        const nextAttempt: AttemptPayload = {
+          ...current,
+          status: body.status,
+          completedBlocks: body.completedBlocks,
+          submittedBlocks: body.submittedBlocks,
+          currentBlock: body.nextBlock,
+          sections: body.sections
+        };
+        queryClient.setQueryData(["contest-attempt"], nextAttempt);
+        hydrateLocalState(nextAttempt);
+        return nextAttempt;
+      });
+      void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["attempt-result"] });
+    },
+    onError: (mutationError) => {
+      setError(mutationError.message);
+    }
+  });
+  const endMutation = useMutation({
+    mutationFn: endContestRequest,
+    onSuccess: (body) => {
+      if (!attempt) return;
+      if (attempt.currentBlock) {
+        window.localStorage.removeItem(
+          storageKey(attempt.attemptId, activeBlock ?? attempt.currentBlock)
+        );
+      }
+      const nextAttempt: AttemptPayload = {
+        ...attempt,
+        status: body.status,
+        completedBlocks: body.completedBlocks,
+        currentBlock: null,
+        sections: attempt.sections
+      };
+      queryClient.setQueryData(["contest-attempt"], nextAttempt);
+      setAttempt(nextAttempt);
+      void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["attempt-result", attempt.attemptId]
+      });
+    },
+    onError: (mutationError) => {
+      setError(mutationError.message);
+    }
+  });
+  const pending =
+    startMutation.isPending ||
+    submitMutation.isPending ||
+    endMutation.isPending;
 
   const remaining = useMemo(() => {
     if (!attempt) return "";
@@ -153,18 +308,8 @@ export function ContestClient() {
   }
 
   async function start() {
-    setPending(true);
     setError("");
-    const response = await fetch("/api/contest/start", { method: "POST" });
-    const body = await response.json();
-    setPending(false);
-    if (!response.ok) {
-      setError(body.message ?? "Could not start contest.");
-      return;
-    }
-    setAttempt(body);
-    setBlockResult(null);
-    hydrateLocalState(body);
+    startMutation.mutate();
   }
 
   function setDraft(questionId: string, value: string) {
@@ -211,52 +356,30 @@ export function ContestClient() {
     return nextSaved;
   }
 
-  async function submitBlock(options?: { autoSubmit?: boolean }) {
+  function submitBlock(options?: { autoSubmit?: boolean }) {
     if (!attempt || !activeBlock) return;
     const nextSaved = savedWithDrafts();
     setSaved(nextSaved);
     writeSavedBlock(attempt.attemptId, activeBlock, nextSaved);
     setConfirmingSubmit(false);
-    setPending(true);
     setError("");
-    const response = await fetch(
-      `/api/attempts/${attempt.attemptId}/blocks/${activeBlock}/submit`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          autoSubmit: options?.autoSubmit,
-          answers: activeQuestions()
-            .filter((question) => {
-              const answer = nextSaved.answers[question.id]?.trim();
-              return Boolean(answer);
-            })
-            .map((question) => ({
-              questionId: question.id,
-              answer: nextSaved.answers[question.id],
-              submittedAt: nextSaved.savedAt[question.id]
-            }))
-        })
+    submitMutation.mutate({
+      attemptId: attempt.attemptId,
+      blockNumber: activeBlock,
+      payload: {
+        autoSubmit: options?.autoSubmit,
+        answers: activeQuestions()
+          .filter((question) => {
+            const answer = nextSaved.answers[question.id]?.trim();
+            return Boolean(answer);
+          })
+          .map((question) => ({
+            questionId: question.id,
+            answer: nextSaved.answers[question.id],
+            submittedAt: nextSaved.savedAt[question.id]
+          }))
       }
-    );
-    const body = await response.json();
-    setPending(false);
-    if (!response.ok) {
-      setError(body.message ?? "Section submission failed.");
-      return;
-    }
-    window.localStorage.removeItem(storageKey(attempt.attemptId, activeBlock));
-    setBlockResult(body.blockResult);
-    const nextAttempt: AttemptPayload = {
-      ...attempt,
-      status: body.status,
-      completedBlocks: body.completedBlocks,
-      submittedBlocks: body.submittedBlocks,
-      currentBlock: body.nextBlock,
-      sections: body.sections
-    };
-    setAttempt(nextAttempt);
-    hydrateLocalState(nextAttempt);
+    });
   }
 
   autoSubmitRef.current = () => {
@@ -287,30 +410,8 @@ export function ContestClient() {
   async function endContest() {
     if (!attempt) return;
     setConfirmingEnd(false);
-    setPending(true);
     setError("");
-    const response = await fetch(`/api/attempts/${attempt.attemptId}/end`, {
-      method: "POST"
-    });
-    const body = await response.json();
-    setPending(false);
-    if (!response.ok) {
-      setError(body.message ?? "Could not end contest.");
-      return;
-    }
-    if (attempt.currentBlock) {
-      window.localStorage.removeItem(
-        storageKey(attempt.attemptId, activeBlock ?? attempt.currentBlock)
-      );
-    }
-    setAttempt({
-      ...attempt,
-      status: "COMPLETED",
-      completedBlocks: body.completedBlocks,
-      submittedBlocks: attempt.submittedBlocks,
-      currentBlock: null,
-      sections: attempt.sections
-    });
+    endMutation.mutate(attempt.attemptId);
   }
 
   if (!attempt) {
@@ -786,20 +887,10 @@ function ContestIntro({
 }
 
 function FinalResult({ attemptId }: { attemptId: string }) {
-  const [result, setResult] = useState<null | {
-    rank: number | null;
-    correctCount: number;
-    wrongCount: number;
-    completedBlocks: number;
-    durationSeconds: number;
-    blocks: Array<{ blockNumber: number; correct: number; wrong: number }>;
-  }>(null);
-  useEffect(() => {
-    fetch(`/api/attempts/${attemptId}/result`)
-      .then((response) => response.json())
-      .then(setResult)
-      .catch(() => setResult(null));
-  }, [attemptId]);
+  const { data: result, error } = useQuery({
+    queryKey: ["attempt-result", attemptId],
+    queryFn: () => fetchFinalResult(attemptId)
+  });
   return (
     <Card>
       <CardHeader>
@@ -807,6 +898,11 @@ function FinalResult({ attemptId }: { attemptId: string }) {
         <p className="text-muted-foreground">Your final result is ready.</p>
       </CardHeader>
       <CardContent className="space-y-4">
+        {error ? (
+          <p className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+            {error.message}
+          </p>
+        ) : null}
         {result ? (
           <>
             <div className="grid gap-3 sm:grid-cols-4">

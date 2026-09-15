@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -18,30 +18,36 @@ type Row = {
   durationSeconds: number;
 };
 
-export function LeaderboardClient({ contestId }: { contestId: string }) {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [rank, setRank] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [refreshedAt, setRefreshedAt] = useState("");
+type LeaderboardPayload = {
+  rows: Row[];
+  currentParticipantRank: number | null;
+  refreshedAt: string;
+};
 
-  async function refresh() {
-    setLoading(true);
-    setError("");
-    const response = await fetch(
-      `/api/contests/${contestId}/leaderboard?page=1&limit=50`
-    );
-    const body = await response.json();
-    setLoading(false);
-    if (!response.ok) {
-      setError(body.message ?? "Unable to load leaderboard.");
-      return;
-    }
-    setRows(body.rows);
-    setRank(body.currentParticipantRank);
-    setRefreshedAt(new Date(body.refreshedAt).toLocaleTimeString());
+async function fetchLeaderboard(
+  contestId: string
+): Promise<LeaderboardPayload> {
+  const response = await fetch(
+    `/api/contests/${contestId}/leaderboard?page=1&limit=50`
+  );
+  const body = await response.json();
+  if (!response.ok) {
+    throw new Error(body.message ?? "Unable to load leaderboard.");
   }
+  return body;
+}
 
+export function LeaderboardClient({ contestId }: { contestId: string }) {
+  const { data, error, isFetching, isLoading, refetch } = useQuery({
+    queryKey: ["leaderboard", contestId, 1, 50],
+    queryFn: () => fetchLeaderboard(contestId)
+  });
+
+  const rows = data?.rows ?? [];
+  const rank = data?.currentParticipantRank ?? null;
+  const refreshedAt = data?.refreshedAt
+    ? new Date(data.refreshedAt).toLocaleTimeString()
+    : "";
   const podium = rows.slice(0, 3);
   return (
     <div className="space-y-6">
@@ -52,8 +58,10 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
             Unified ranking for all participants.
           </p>
         </div>
-        <Button onClick={refresh} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+        <Button onClick={() => void refetch()} disabled={isFetching}>
+          <RefreshCw
+            className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`}
+          />
           Refresh
         </Button>
       </div>
@@ -64,13 +72,13 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
       ) : null}
       {error ? (
         <p className="rounded-md border border-red-400/40 bg-red-950/30 p-4 text-red-200">
-          {error}
+          {error.message}
         </p>
       ) : null}
-      {loading && rows.length === 0 ? (
+      {isLoading && rows.length === 0 ? (
         <div className="h-48 animate-pulse rounded-lg bg-secondary" />
       ) : null}
-      {!loading && rows.length === 0 ? (
+      {!isLoading && rows.length === 0 ? (
         <Card>
           <CardContent className="pt-6 text-muted-foreground">
             No leaderboard entries yet.
