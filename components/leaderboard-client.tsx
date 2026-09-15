@@ -4,18 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { formatDuration } from "@/lib/format";
 
 type Row = {
   rank: number;
   attemptId: string;
   username: string;
-  correctCount: number;
-  wrongCount: number;
   score: number;
   maxScore: number;
-  completedBlocks: number;
   status: string;
   durationSeconds: number;
 };
@@ -106,12 +102,11 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
               </CardHeader>
               <CardContent>
                 <p className="font-medium">
-                  {row.score}/{row.maxScore} points
+                  {row.score}/{row.maxScore || 100} points
                 </p>
-                <Progress
-                  value={(row.completedBlocks / 5) * 100}
-                  className="mt-3"
-                />
+                <p className="mt-2 text-sm text-base-content/60">
+                  {row.status} · {formatDuration(row.durationSeconds)}
+                </p>
               </CardContent>
             </Card>
           ))}
@@ -120,14 +115,12 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
       {rows.length > 0 ? (
         <Card className="motion-panel border-base-300 bg-base-100">
           <CardContent className="overflow-x-auto pt-6">
-            <table className="table w-full min-w-[720px] text-sm">
+            <table className="table w-full min-w-[640px] text-sm">
               <thead className="text-base-content/55">
                 <tr>
                   <th className="py-3">Rank</th>
-                  <th>Username</th>
+                  <th>Name</th>
                   <th>Score</th>
-                  <th>MCQ</th>
-                  <th>Blocks</th>
                   <th>Status</th>
                   <th>Duration</th>
                 </tr>
@@ -141,10 +134,8 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
                     <td className="font-semibold">#{row.rank}</td>
                     <td className="font-medium">{row.username}</td>
                     <td>
-                      {row.score}/{row.maxScore}
+                      {row.score}/{row.maxScore || 100}
                     </td>
-                    <td>{row.correctCount} correct</td>
-                    <td>{row.completedBlocks}/5</td>
                     <td>
                       <span className="badge badge-ghost rounded-md">
                         {row.status}
