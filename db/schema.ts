@@ -2,26 +2,17 @@ import {
   boolean,
   index,
   integer,
-  jsonb,
-  pgEnum,
   pgTable,
   primaryKey,
   text,
   timestamp,
   unique,
-  uniqueIndex
+  uniqueIndex,
+  pgEnum
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
 import { sql } from "drizzle-orm";
 
-export const questionTypeEnum = pgEnum("question_type", ["MCQ", "SUBJECTIVE"]);
-export const categoryEnum = pgEnum("question_category", [
-  "FRONTEND",
-  "BACKEND",
-  "DEVOPS",
-  "WEB3_SOLANA",
-  "AI"
-]);
 export const attemptStatusEnum = pgEnum("attempt_status", [
   "ANSWERING",
   "GRADING",
@@ -111,39 +102,6 @@ export const contests = pgTable("contests", {
   updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull()
 });
 
-export const questions = pgTable(
-  "questions",
-  {
-    id: text("id").primaryKey(),
-    contestId: text("contest_id")
-      .notNull()
-      .references(() => contests.id, { onDelete: "cascade" }),
-    order: integer("order").notNull(),
-    blockNumber: integer("block_number").notNull(),
-    category: categoryEnum("category").notNull(),
-    type: questionTypeEnum("type").notNull(),
-    prompt: text("prompt").notNull(),
-    codeLanguage: text("code_language"),
-    options: jsonb("options").$type<Array<{ id: string; label: string }>>(),
-    correctOptionId: text("correct_option_id"),
-    explanation: text("explanation"),
-    gradingRubric: text("grading_rubric"),
-    maxScore: integer("max_score").default(1).notNull(),
-    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull()
-  },
-  (table) => ({
-    contestOrderUnique: unique("questions_contest_order_unique").on(
-      table.contestId,
-      table.order
-    ),
-    blockIdx: index("questions_block_idx").on(
-      table.contestId,
-      table.blockNumber
-    )
-  })
-);
-
 export const attempts = pgTable(
   "attempts",
   {
@@ -193,9 +151,7 @@ export const submissions = pgTable(
     contestId: text("contest_id")
       .notNull()
       .references(() => contests.id, { onDelete: "cascade" }),
-    questionId: text("question_id")
-      .notNull()
-      .references(() => questions.id),
+    questionId: text("question_id").notNull(),
     blockNumber: integer("block_number").notNull(),
     selectedOptionId: text("selected_option_id"),
     answerText: text("answer_text"),

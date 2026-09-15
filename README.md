@@ -1,14 +1,13 @@
 # S30 Technical Contest
 
-Production-ready Next.js App Router contest platform for a 90-minute, 60-question sequential contest.
+Production-ready Next.js App Router contest platform for a 90-minute, 60-question section-based contest.
 
 ## Architecture
 
 - Next.js App Router handles UI and API routes on Vercel.
 - Auth.js Google OAuth uses the Drizzle adapter and database sessions.
-- Neon PostgreSQL stores durable users, attempts, submissions, block results, contests, and questions.
-- Upstash Redis stores per-attempt live state, submitted answer copies, queue idempotency guards, and one unified leaderboard sorted set.
-- Vercel Queues evaluates completed blocks with at-least-once delivery and idempotent consumers.
+- Neon PostgreSQL stores durable users, attempts, user submissions, block results, contests, and leaderboard data.
+- The question bank lives in `data/questions.ts`; API routes serialize public question fields without answer keys or rubrics.
 - OpenRouter grades the two subjective/code answers in each block with Zod-validated structured JSON.
 
 ## Local Setup
@@ -42,50 +41,21 @@ bun run db:seed
 
 The migration includes Auth.js tables, username uniqueness through `lower(username)`, `UNIQUE(userId, contestId)`, `UNIQUE(attemptId, questionId)`, and `UNIQUE(attemptId, blockNumber)`.
 
-## Upstash Redis
-
-Create an Upstash Redis database and set:
-
-- `UPSTASH_REDIS_REST_URL`
-- `UPSTASH_REDIS_REST_TOKEN`
-
-Redis key design:
-
-- `attempt:{attemptId}:state`
-- `attempt:{attemptId}:block:{n}:answers`
-- `attempt:{attemptId}:block:{n}:timestamps`
-- `attempt:{attemptId}:block:{n}:queued`
-- `attempt:{attemptId}:block:{n}:status`
-- `leaderboard:{contestId}`
-- `leaderboard-entry:{attemptId}`
-
 ## OpenRouter
 
-Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`. The worker sends both subjective answers in one low-temperature request and validates exactly two results before persistence.
-
-## Vercel Queue
-
-The queue topic is `evaluate-contest-block`. `vercel.json` configures the `queue/v2beta` trigger for `app/api/queues/evaluate-block/route.ts` with controlled concurrency.
-
-Publishing uses `@vercel/queue` `send()` with `idempotencyKey=evaluate:{attemptId}:{blockNumber}` plus a Redis `SET NX` guard. The consumer uses `handleCallback()`.
-
-Local development uses a synchronous publisher in development mode while preserving the Redis idempotency guard. Production uses Vercel Queues.
+Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`. The block submit API sends both subjective answers in one low-temperature request and validates exactly two results before persistence.
 
 ## Contest State Machine
 
 Attempt statuses: `ANSWERING`, `GRADING`, `COMPLETED`, `EXPIRED`.
 
-Block statuses: `COLLECTING`, `QUEUED`, `PROCESSING`, `COMPLETED`, `FAILED`.
-
 The frontend timer is visual only. Neon stores `startedAt` and `expiresAt`, and every protected API verifies `expiresAt = startedAt + 90 minutes`.
 
-Answer submission uses a Redis Lua script to atomically check duplicate answers, save the answer, save the timestamp, and advance state exactly once. Same-answer retries return idempotent success; changed retries return `409 ANSWER_LOCKED`.
+The frontend stores in-progress section answers in localStorage. Submitted sections are persisted in Neon with selected option/code text, correctness, feedback, and timestamps.
 
 ## Idempotency
 
-Block evaluation first checks whether the block result already exists in Neon. New commits insert the block result, submissions, and aggregate attempt counts in one transaction. Queue retries after a successful Neon transaction synchronize Redis and the leaderboard without calling OpenRouter again.
-
-The leaderboard uses one Redis sorted set, `leaderboard:{contestId}`, and `ZADD` absolute scores. It never uses `ZINCRBY`.
+Block submission first checks whether the block result already exists in Neon. New commits insert the block result, submissions, and aggregate attempt counts in one transaction.
 
 ## Running
 
@@ -104,17 +74,15 @@ bun run build
 3. Provision Neon and run migrations.
 4. Run the seed script once.
 5. Configure Google OAuth production redirect URI.
-6. Configure Upstash Redis credentials.
-7. Configure OpenRouter API key/model.
-8. Deploy on Vercel.
+6. Configure OpenRouter API key/model.
+7. Deploy on Vercel.
 
 ## Cost-Sensitive Choices
 
 - MCQs are graded locally.
 - Both subjective answers in a block are graded in one OpenRouter request.
 - No WebSockets, Socket.IO, SSE, or automatic leaderboard polling.
-- Queue concurrency is capped in `vercel.json`.
-- Redis leaderboard writes use absolute scores to avoid retry amplification.
+- The leaderboard is calculated from DB attempt aggregates.
 
 ## Security Notes
 

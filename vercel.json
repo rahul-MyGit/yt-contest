@@ -1,15 +1,1 @@
-{
-  "functions": {
-    "app/api/queues/evaluate-block/route.ts": {
-      "experimentalTriggers": [
-        {
-          "type": "queue/v2beta",
-          "topic": "evaluate-contest-block",
-          "retryAfterSeconds": 60,
-          "initialDelaySeconds": 0,
-          "maxConcurrency": 20
-        }
-      ]
-    }
-  }
-}
+{}

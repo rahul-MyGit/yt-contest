@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   duplicateAnswerDecision,
   enforceDeadline,
-  resolveAttemptPresentation,
   transitionAfterAcceptedAnswer,
   transitionAfterBlockCommit
 } from "@/lib/contest/pure";
@@ -52,22 +51,6 @@ describe("attempt state machine", () => {
     expect(transitionAfterBlockCommit(5)).toEqual({
       status: "COMPLETED",
       currentQuestionIndex: 60
-    });
-  });
-
-  it("prefers live Redis progress over stale durable block progress", () => {
-    expect(
-      resolveAttemptPresentation({
-        dbCurrentQuestionIndex: 0,
-        dbStatus: "ANSWERING",
-        liveState: {
-          currentQuestionIndex: 3,
-          status: "ANSWERING"
-        }
-      })
-    ).toEqual({
-      currentQuestionIndex: 3,
-      status: "ANSWERING"
     });
   });
 });

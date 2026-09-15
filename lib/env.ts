@@ -13,17 +13,13 @@ const envSchema = z.object({
     .string()
     .min(1)
     .default("postgresql://user:password@example.com/db"),
-  UPSTASH_REDIS_REST_URL: z.string().url().default("https://unused.local"),
-  UPSTASH_REDIS_REST_TOKEN: z.string().min(1).default("unused"),
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   OPENROUTER_MODEL: z.string().min(1).default("openai/gpt-4o-mini"),
   OPENROUTER_BASE_URL: z.string().url().default("https://openrouter.ai/api/v1"),
   OPENROUTER_APP_NAME: z.string().default("Contest Platform"),
   OPENROUTER_SITE_URL: z.string().url().default("http://localhost:3000"),
   CONTEST_DURATION_MINUTES: z.coerce.number().int().positive().default(90),
-  CONTEST_ID: z.string().min(1).default("s30-technical-contest"),
-  QUEUE_REGION: z.string().min(1).default("iad1"),
-  EVALUATE_BLOCK_TOPIC: z.string().min(1).default("evaluate-contest-block")
+  CONTEST_ID: z.string().min(1).default("s30-technical-contest")
 });
 
 const parsed = envSchema.safeParse(process.env);

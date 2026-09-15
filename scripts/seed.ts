@@ -1,6 +1,6 @@
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { contests, questions as questionsTable } from "@/db/schema";
+import { contests } from "@/db/schema";
 import { questions } from "@/data/questions";
 import { env } from "@/lib/env";
 
@@ -30,22 +30,9 @@ async function main() {
       }
     });
 
-  await db
-    .insert(questionsTable)
-    .values(questions)
-    .onConflictDoUpdate({
-      target: questionsTable.id,
-      set: {
-        prompt: questionsTable.prompt,
-        options: questionsTable.options,
-        correctOptionId: questionsTable.correctOptionId,
-        explanation: questionsTable.explanation,
-        gradingRubric: questionsTable.gradingRubric,
-        updatedAt: new Date()
-      }
-    });
-
-  console.log(`Seeded ${questions.length} questions for ${env.CONTEST_ID}.`);
+  console.log(
+    `Seeded contest ${env.CONTEST_ID}. Loaded ${questions.length} questions from code.`
+  );
   await client.end();
 }
 
