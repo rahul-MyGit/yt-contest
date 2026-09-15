@@ -270,18 +270,22 @@ export function ContestClient() {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }, [attempt, now]);
 
-  const savedCount = useMemo(() => {
-    const questions = activeQuestions();
-    return questions.filter((question) => isSaved(question.id)).length;
-  }, [attempt, activeBlock, drafts, saved]);
-
-  function activeQuestions() {
+  const sectionQuestions = useMemo(() => {
     if (!attempt || !activeBlock) return [];
     return (
       attempt.sections.find((section) => section.blockNumber === activeBlock)
         ?.questions ?? []
     );
-  }
+  }, [attempt, activeBlock]);
+
+  const savedCount = useMemo(() => {
+    return sectionQuestions.filter((question) => {
+      const draft = drafts[question.id]?.trim() ?? "";
+      return (
+        draft.length > 0 && saved.answers[question.id] === drafts[question.id]
+      );
+    }).length;
+  }, [sectionQuestions, drafts, saved]);
 
   function hydrateLocalState(
     nextAttempt: AttemptPayload,
@@ -341,13 +345,12 @@ export function ContestClient() {
 
   function savedWithDrafts() {
     if (!attempt) return saved;
-    const questions = activeQuestions();
     const now = new Date().toISOString();
     const nextSaved: SavedBlock = {
       answers: { ...saved.answers },
       savedAt: { ...saved.savedAt }
     };
-    for (const question of questions) {
+    for (const question of sectionQuestions) {
       const draft = drafts[question.id]?.trim();
       if (!draft) continue;
       nextSaved.answers[question.id] = drafts[question.id];
@@ -368,7 +371,7 @@ export function ContestClient() {
       blockNumber: activeBlock,
       payload: {
         autoSubmit: options?.autoSubmit,
-        answers: activeQuestions()
+        answers: sectionQuestions
           .filter((question) => {
             const answer = nextSaved.answers[question.id]?.trim();
             return Boolean(answer);
@@ -398,14 +401,7 @@ export function ContestClient() {
       return () => window.clearTimeout(timeout);
     }
     autoSubmitRef.current?.();
-  }, [
-    attempt?.attemptId,
-    attempt?.expiresAt,
-    attempt?.status,
-    activeBlock,
-    pending,
-    autoSubmitted
-  ]);
+  }, [attempt, activeBlock, pending, autoSubmitted]);
 
   async function endContest() {
     if (!attempt) return;
@@ -426,7 +422,7 @@ export function ContestClient() {
     return <FinalResult attemptId={attempt.attemptId} />;
   }
 
-  const questions = activeQuestions();
+  const questions = sectionQuestions;
   const completedQuestions =
     attempt.completedBlocks * QUESTIONS_PER_BLOCK + savedCount;
   const progress = (completedQuestions / TOTAL_QUESTIONS) * 100;
@@ -445,22 +441,22 @@ export function ContestClient() {
   return (
     <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
       <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-        <section className="rounded-lg border border-white/60 bg-white/85 p-4 text-slate-950 shadow-[0_18px_50px_rgba(15,23,42,0.08)] backdrop-blur">
+        <section className="card motion-panel border border-base-300 bg-base-100/90 p-4 text-base-content shadow-[0_18px_50px_rgba(15,23,42,0.08)] backdrop-blur">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
                 Section
               </p>
               <h1 className="text-2xl font-semibold">
                 {activeBlock} of {BLOCK_COUNT}
               </h1>
             </div>
-            <div className="inline-flex items-center gap-2 rounded-md bg-slate-950 px-3 py-2 text-sm font-semibold text-white">
+            <div className="badge badge-neutral h-10 gap-2 rounded-md px-3 text-sm font-semibold">
               <Clock3 className="h-4 w-4" />
               {remaining}
             </div>
           </div>
-          <div className="mb-3 flex items-center justify-between text-sm text-slate-600">
+          <div className="mb-3 flex items-center justify-between text-sm text-base-content/60">
             <span>Saved progress</span>
             <span>
               {savedCount}/{QUESTIONS_PER_BLOCK}
@@ -474,7 +470,7 @@ export function ContestClient() {
           />
         </section>
 
-        <section className="rounded-lg border border-white/60 bg-white/85 p-4 shadow-[0_18px_50px_rgba(15,23,42,0.08)] backdrop-blur">
+        <section className="card motion-panel border border-base-300 bg-base-100/90 p-4 shadow-[0_18px_50px_rgba(15,23,42,0.08)] backdrop-blur">
           <ProgressDots
             questions={questions}
             activeQuestionId={activeQuestion.id}
@@ -482,7 +478,7 @@ export function ContestClient() {
             onSelect={(index) => setActiveIndex(index)}
           />
           {blockResult ? (
-            <p className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+            <p className="alert alert-success mt-4 rounded-md py-3 text-sm">
               Last section: {blockResult.correct} correct, {blockResult.wrong}{" "}
               wrong.
             </p>
@@ -493,7 +489,7 @@ export function ContestClient() {
           size="lg"
           disabled={pending}
           onClick={() => setConfirmingSubmit(true)}
-          className="h-12 w-full bg-slate-950 text-white hover:bg-slate-800"
+          className="tap-lift h-12 w-full bg-neutral text-neutral-content hover:bg-neutral/90"
         >
           {pending ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -506,14 +502,12 @@ export function ContestClient() {
           variant="secondary"
           disabled={pending}
           onClick={() => setConfirmingEnd(true)}
-          className="h-12 w-full border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+          className="tap-lift h-12 w-full border border-error/20 bg-error/10 text-error hover:bg-error/15"
         >
           End Contest
         </Button>
         {error ? (
-          <p className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-            {error}
-          </p>
+          <p className="alert alert-error rounded-md py-3 text-sm">{error}</p>
         ) : null}
       </aside>
 
@@ -537,16 +531,16 @@ export function ContestClient() {
       >
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm" />
-          <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg border border-white/70 bg-white p-6 text-slate-950 shadow-[0_24px_80px_rgba(15,23,42,0.24)]">
+          <AlertDialog.Content className="modal-box motion-pop fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg border border-base-300 bg-base-100 p-6 text-base-content shadow-[0_24px_80px_rgba(15,23,42,0.24)]">
             <AlertDialog.Title className="text-2xl font-semibold">
               Submit this section?
             </AlertDialog.Title>
-            <AlertDialog.Description className="mt-3 text-sm leading-6 text-slate-600">
+            <AlertDialog.Description className="mt-3 text-sm leading-6 text-base-content/65">
               Once submitted, this section cannot be reopened or edited. Unsaved
               selected answers will be saved automatically before submission.
               Unanswered questions will be counted as wrong.
             </AlertDialog.Description>
-            <div className="mt-5 grid gap-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
+            <div className="mt-5 grid gap-3 rounded-lg bg-base-200 p-4 text-sm text-base-content/80">
               <div className="flex justify-between">
                 <span>Answered</span>
                 <span className="font-semibold">
@@ -566,7 +560,7 @@ export function ContestClient() {
               <AlertDialog.Cancel asChild>
                 <Button
                   variant="secondary"
-                  className="bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  className="tap-lift bg-base-200 text-base-content hover:bg-base-300"
                 >
                   Keep Editing
                 </Button>
@@ -576,7 +570,7 @@ export function ContestClient() {
                   onClick={() => {
                     void submitBlock();
                   }}
-                  className="bg-slate-950 text-white hover:bg-slate-800"
+                  className="tap-lift bg-neutral text-neutral-content hover:bg-neutral/90"
                 >
                   <Send className="h-4 w-4" />
                   Submit Section
@@ -589,11 +583,11 @@ export function ContestClient() {
       <AlertDialog.Root open={confirmingEnd} onOpenChange={setConfirmingEnd}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm" />
-          <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg border border-white/70 bg-white p-6 text-slate-950 shadow-[0_24px_80px_rgba(15,23,42,0.24)]">
+          <AlertDialog.Content className="modal-box motion-pop fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg border border-base-300 bg-base-100 p-6 text-base-content shadow-[0_24px_80px_rgba(15,23,42,0.24)]">
             <AlertDialog.Title className="text-2xl font-semibold">
               End contest?
             </AlertDialog.Title>
-            <AlertDialog.Description className="mt-3 text-sm leading-6 text-slate-600">
+            <AlertDialog.Description className="mt-3 text-sm leading-6 text-base-content/65">
               Once you end the contest, you will not be able to attempt it
               again. Your score will only include sections you already
               submitted.
@@ -602,7 +596,7 @@ export function ContestClient() {
               <AlertDialog.Cancel asChild>
                 <Button
                   variant="secondary"
-                  className="bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  className="tap-lift bg-base-200 text-base-content hover:bg-base-300"
                 >
                   Keep Contest Open
                 </Button>
@@ -610,7 +604,7 @@ export function ContestClient() {
               <AlertDialog.Action asChild>
                 <Button
                   onClick={endContest}
-                  className="bg-rose-600 text-white hover:bg-rose-500"
+                  className="tap-lift bg-error text-error-content hover:bg-error/90"
                 >
                   End Contest
                 </Button>
@@ -641,15 +635,15 @@ function ProgressDots({
         const active = question.id === activeQuestionId;
         const className =
           state === "saved"
-            ? "border-emerald-400 bg-emerald-500 text-white"
+            ? "motion-saved border-success bg-success text-success-content shadow-sm"
             : state === "draft"
-              ? "border-sky-400 bg-sky-500 text-white"
-              : "border-slate-200 bg-slate-100 text-slate-500";
+              ? "border-info bg-info text-info-content shadow-sm"
+              : "border-base-300 bg-base-200 text-base-content/45";
         return (
           <button
             key={question.id}
             onClick={() => onSelect(index)}
-            className={`grid h-10 place-items-center rounded-md border text-sm font-semibold transition hover:-translate-y-0.5 ${className} ${
+            className={`tap-lift grid h-10 place-items-center rounded-md border text-sm font-semibold ${className} ${
               active ? "ring-2 ring-slate-950 ring-offset-2" : ""
             }`}
             title={`Question ${question.order}`}
@@ -682,12 +676,12 @@ function SectionDots({
               type="button"
               disabled={submitted}
               onClick={() => onSelect(block)}
-              className={`h-9 rounded-md border text-sm font-semibold transition ${
+              className={`tap-lift h-9 rounded-md border text-sm font-semibold ${
                 block === activeBlock
-                  ? "border-slate-950 bg-slate-950 text-white"
+                  ? "border-neutral bg-neutral text-neutral-content"
                   : submitted
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                    : "border-slate-200 bg-slate-100 text-slate-500 hover:-translate-y-0.5 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
+                    ? "border-success/30 bg-success/10 text-success"
+                    : "border-base-300 bg-base-200 text-base-content/60 hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
               }`}
               title={`Section ${block}`}
             >
@@ -725,17 +719,17 @@ function QuestionPanel({
 }) {
   const canSave = value.trim().length > 0 && status !== "saved" && !pending;
   return (
-    <section className="min-h-[650px] rounded-lg border border-white/70 bg-white p-5 text-slate-950 shadow-[0_22px_70px_rgba(15,23,42,0.1)] sm:p-7">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
-        <span className="rounded-md bg-teal-50 px-3 py-1.5 font-semibold text-teal-700">
+    <section className="card motion-panel min-h-[650px] border border-base-300 bg-base-100 p-5 text-base-content shadow-[0_22px_70px_rgba(15,23,42,0.1)] sm:p-7">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm text-base-content/55">
+        <span className="badge badge-primary h-8 rounded-md px-3 font-semibold">
           {CATEGORY_LABELS[question.category]}
         </span>
         <StatusLabel status={status} />
       </div>
-      <p className="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-slate-400">
+      <p className="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-base-content/40">
         Question {question.order}
       </p>
-      <h2 className="mb-7 max-w-4xl text-2xl font-semibold leading-snug text-slate-950">
+      <h2 className="mb-7 max-w-4xl text-2xl font-semibold leading-snug text-base-content">
         {question.prompt}
       </h2>
       {question.type === "MCQ" ? (
@@ -745,13 +739,13 @@ function QuestionPanel({
               key={option.id}
               disabled={pending}
               onClick={() => onChange(option.id)}
-              className={`rounded-lg border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 ${
+              className={`tap-lift rounded-lg border p-4 text-left focus-visible:ring-2 ${
                 value === option.id
-                  ? "border-teal-500 bg-teal-50 text-teal-950"
-                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-white"
+                  ? "border-primary bg-primary/10 text-base-content shadow-sm"
+                  : "border-base-300 bg-base-200/70 text-base-content/75 hover:bg-base-100"
               }`}
             >
-              <span className="mr-3 inline-grid h-8 w-8 place-items-center rounded-md bg-white font-semibold uppercase shadow-sm">
+              <span className="mr-3 inline-grid h-8 w-8 place-items-center rounded-md bg-base-100 font-semibold uppercase shadow-sm">
                 {option.id}
               </span>
               <span>{option.label}</span>
@@ -759,7 +753,7 @@ function QuestionPanel({
           ))}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-slate-200">
+        <div className="overflow-hidden rounded-lg border border-base-300">
           <Monaco
             height="430px"
             language={question.codeLanguage ?? "typescript"}
@@ -774,12 +768,12 @@ function QuestionPanel({
           />
         </div>
       )}
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-base-300 pt-5">
         <Button
           variant="secondary"
           disabled={activeIndex === 0}
           onClick={onPrevious}
-          className="bg-slate-100 text-slate-700 hover:bg-slate-200"
+          className="tap-lift bg-base-200 text-base-content hover:bg-base-300"
         >
           <ArrowLeft className="h-4 w-4" />
           Previous
@@ -789,7 +783,7 @@ function QuestionPanel({
             variant="secondary"
             disabled={!canSave}
             onClick={onSave}
-            className="bg-teal-600 text-white hover:bg-teal-500"
+            className="tap-lift bg-primary text-primary-content hover:bg-primary/90"
           >
             <Save className="h-4 w-4" />
             Save
@@ -798,7 +792,7 @@ function QuestionPanel({
             variant="secondary"
             disabled={activeIndex === total - 1}
             onClick={onNext}
-            className="bg-slate-950 text-white hover:bg-slate-800"
+            className="tap-lift bg-neutral text-neutral-content hover:bg-neutral/90"
           >
             Next
             <ArrowRight className="h-4 w-4" />
@@ -811,14 +805,14 @@ function QuestionPanel({
 
 function StatusLabel({ status }: { status: "empty" | "draft" | "saved" }) {
   if (status === "saved") {
-    return <span className="font-semibold text-emerald-600">Saved</span>;
+    return <span className="badge badge-success rounded-md">Saved</span>;
   }
   if (status === "draft") {
     return (
-      <span className="font-semibold text-sky-600">Selected, not saved</span>
+      <span className="badge badge-info rounded-md">Selected, not saved</span>
     );
   }
-  return <span className="font-semibold text-slate-400">Not selected</span>;
+  return <span className="badge badge-ghost rounded-md">Not selected</span>;
 }
 
 function ContestIntro({
@@ -832,15 +826,15 @@ function ContestIntro({
 }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
-      <section className="rounded-lg border border-white/70 bg-white p-7 text-slate-950 shadow-[0_22px_70px_rgba(15,23,42,0.1)]">
+      <section className="card motion-panel border border-base-300 bg-base-100 p-7 text-base-content shadow-[0_22px_70px_rgba(15,23,42,0.1)]">
         <div>
-          <p className="text-sm font-semibold text-teal-700">
+          <p className="text-sm font-semibold text-primary">
             90 minutes · 60 questions · 5 sections
           </p>
           <h1 className="mt-3 text-5xl font-semibold tracking-normal">
             S30 Technical Contest
           </h1>
-          <p className="mt-4 max-w-2xl text-slate-600">
+          <p className="mt-4 max-w-2xl text-base-content/65">
             Work through 12 questions at a time. Save answers locally, then
             submit the whole section for grading.
           </p>
@@ -850,18 +844,20 @@ function ContestIntro({
             {Object.values(CATEGORY_LABELS).map((label) => (
               <span
                 key={label}
-                className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-center text-sm font-medium text-slate-600"
+                className="badge badge-outline h-10 justify-center rounded-md px-3 text-sm font-medium"
               >
                 {label}
               </span>
             ))}
           </div>
-          {error ? <p className="text-sm text-red-300">{error}</p> : null}
+          {error ? (
+            <p className="alert alert-error py-3 text-sm">{error}</p>
+          ) : null}
           <Button
             size="lg"
             onClick={onStart}
             disabled={pending}
-            className="bg-slate-950 text-white hover:bg-slate-800"
+            className="tap-lift bg-neutral text-neutral-content hover:bg-neutral/90"
           >
             {pending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -872,10 +868,10 @@ function ContestIntro({
           </Button>
         </div>
       </section>
-      <section className="rounded-lg border border-white/70 bg-white/80 p-6 text-slate-950 shadow-[0_22px_70px_rgba(15,23,42,0.08)] backdrop-blur">
+      <section className="card motion-panel border border-base-300 bg-base-100/85 p-6 text-base-content shadow-[0_22px_70px_rgba(15,23,42,0.08)] backdrop-blur">
         <h2 className="text-xl font-semibold">Rules</h2>
         <div className="mt-5">
-          <ul className="space-y-3 text-sm text-slate-600">
+          <ul className="space-y-3 text-sm text-base-content/65">
             {CONTEST_RULES.map((rule) => (
               <li key={rule}>{rule}</li>
             ))}
@@ -892,37 +888,37 @@ function FinalResult({ attemptId }: { attemptId: string }) {
     queryFn: () => fetchFinalResult(attemptId)
   });
   return (
-    <Card>
+    <Card className="motion-panel border-base-300 bg-base-100">
       <CardHeader>
         <h1 className="text-2xl font-semibold">Contest complete</h1>
         <p className="text-muted-foreground">Your final result is ready.</p>
       </CardHeader>
       <CardContent className="space-y-4">
         {error ? (
-          <p className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+          <p className="alert alert-error rounded-md py-3 text-sm">
             {error.message}
           </p>
         ) : null}
         {result ? (
           <>
             <div className="grid gap-3 sm:grid-cols-4">
-              <div className="rounded-md border bg-secondary/40 p-4">
-                <p className="text-sm text-muted-foreground">Rank</p>
-                <p className="text-2xl font-semibold">
+              <div className="stat rounded-md border border-base-300 bg-base-200/70 p-4">
+                <p className="stat-title text-sm">Rank</p>
+                <p className="stat-value text-2xl">
                   {result.rank ? `#${result.rank}` : "-"}
                 </p>
               </div>
-              <div className="rounded-md border bg-secondary/40 p-4">
-                <p className="text-sm text-muted-foreground">Correct</p>
-                <p className="text-2xl font-semibold">{result.correctCount}</p>
+              <div className="stat rounded-md border border-base-300 bg-base-200/70 p-4">
+                <p className="stat-title text-sm">Correct</p>
+                <p className="stat-value text-2xl">{result.correctCount}</p>
               </div>
-              <div className="rounded-md border bg-secondary/40 p-4">
-                <p className="text-sm text-muted-foreground">Wrong</p>
-                <p className="text-2xl font-semibold">{result.wrongCount}</p>
+              <div className="stat rounded-md border border-base-300 bg-base-200/70 p-4">
+                <p className="stat-title text-sm">Wrong</p>
+                <p className="stat-value text-2xl">{result.wrongCount}</p>
               </div>
-              <div className="rounded-md border bg-secondary/40 p-4">
-                <p className="text-sm text-muted-foreground">Duration</p>
-                <p className="text-2xl font-semibold">
+              <div className="stat rounded-md border border-base-300 bg-base-200/70 p-4">
+                <p className="stat-title text-sm">Duration</p>
+                <p className="stat-value text-2xl">
                   {Math.floor(result.durationSeconds / 60)}m
                 </p>
               </div>
@@ -931,7 +927,7 @@ function FinalResult({ attemptId }: { attemptId: string }) {
               {result.blocks.map((block) => (
                 <div
                   key={block.blockNumber}
-                  className="rounded-md border p-3 text-sm"
+                  className="tap-lift rounded-md border border-base-300 bg-base-100 p-3 text-sm"
                 >
                   <p className="font-semibold">Section {block.blockNumber}</p>
                   <p className="text-muted-foreground">

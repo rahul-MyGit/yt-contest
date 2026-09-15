@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import daisyui from "daisyui";
 
 const config: Config = {
   darkMode: ["class"],
@@ -50,7 +51,36 @@ const config: Config = {
       }
     }
   },
-  plugins: []
+  plugins: [daisyui],
+  daisyui: {
+    themes: [
+      {
+        s30: {
+          primary: "#0f766e",
+          "primary-content": "#ffffff",
+          secondary: "#334155",
+          "secondary-content": "#ffffff",
+          accent: "#f97316",
+          "accent-content": "#111827",
+          neutral: "#0f172a",
+          "neutral-content": "#ffffff",
+          "base-100": "#f8fafc",
+          "base-200": "#eef4f5",
+          "base-300": "#dbe5e7",
+          "base-content": "#0f172a",
+          info: "#0284c7",
+          "info-content": "#ffffff",
+          success: "#059669",
+          "success-content": "#ffffff",
+          warning: "#d97706",
+          "warning-content": "#111827",
+          error: "#dc2626",
+          "error-content": "#ffffff"
+        }
+      }
+    ],
+    darkTheme: "s30"
+  }
 };
 
 export default config;

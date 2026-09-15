@@ -19,12 +19,12 @@ export default async function HomePage() {
             <ContestClient />
           </>
         ) : (
-          <div className="rounded-lg border border-white/70 bg-white p-8 text-slate-950 shadow-[0_22px_70px_rgba(15,23,42,0.1)]">
-            <p className="text-sm font-semibold text-teal-700">
+          <div className="card motion-panel border border-base-300 bg-base-100 p-8 text-base-content shadow-[0_22px_70px_rgba(15,23,42,0.1)]">
+            <p className="text-sm font-semibold text-primary">
               Google sign-in required
             </p>
             <h1 className="mt-3 text-4xl font-bold">S30 Technical Contest</h1>
-            <p className="mt-3 max-w-2xl text-slate-600">
+            <p className="mt-3 max-w-2xl text-base-content/65">
               Sign in to choose a username, start the 90-minute contest, and
               join the unified leaderboard.
             </p>

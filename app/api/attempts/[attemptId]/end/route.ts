@@ -4,7 +4,6 @@ import { attempts } from "@/db/schema";
 import { requireOwnedAttempt } from "@/lib/api/authz";
 import { expireAttemptIfNeeded } from "@/lib/contest/grading";
 import { QUESTIONS_PER_BLOCK } from "@/lib/constants";
-import { jsonError } from "@/lib/utils";
 
 export async function POST(
   _request: Request,

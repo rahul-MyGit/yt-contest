@@ -54,11 +54,15 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">Leaderboard</h1>
-          <p className="text-muted-foreground">
+          <p className="text-base-content/60">
             Unified ranking for all participants.
           </p>
         </div>
-        <Button onClick={() => void refetch()} disabled={isFetching}>
+        <Button
+          onClick={() => void refetch()}
+          disabled={isFetching}
+          className="tap-lift bg-neutral text-neutral-content hover:bg-neutral/90"
+        >
           <RefreshCw
             className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`}
           />
@@ -66,21 +70,21 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
         </Button>
       </div>
       {refreshedAt ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-base-content/60">
           Last refreshed {refreshedAt}. Your rank: {rank ?? "not ranked yet"}
         </p>
       ) : null}
       {error ? (
-        <p className="rounded-md border border-red-400/40 bg-red-950/30 p-4 text-red-200">
+        <p className="alert alert-error rounded-md py-3 text-sm">
           {error.message}
         </p>
       ) : null}
       {isLoading && rows.length === 0 ? (
-        <div className="h-48 animate-pulse rounded-lg bg-secondary" />
+        <div className="skeleton h-48 rounded-lg bg-base-200" />
       ) : null}
       {!isLoading && rows.length === 0 ? (
-        <Card>
-          <CardContent className="pt-6 text-muted-foreground">
+        <Card className="motion-panel border-base-300 bg-base-100">
+          <CardContent className="pt-6 text-base-content/60">
             No leaderboard entries yet.
           </CardContent>
         </Card>
@@ -88,13 +92,18 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
       {podium.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-3">
           {podium.map((row) => (
-            <Card key={row.attemptId}>
+            <Card
+              key={row.attemptId}
+              className="motion-panel tap-lift border-base-300 bg-base-100"
+            >
               <CardHeader>
-                <p className="text-sm text-primary">Rank {row.rank}</p>
+                <p className="badge badge-primary rounded-md">
+                  Rank {row.rank}
+                </p>
                 <h2 className="text-xl font-semibold">{row.username}</h2>
               </CardHeader>
               <CardContent>
-                <p>{row.correctCount} correct</p>
+                <p className="font-medium">{row.correctCount} correct</p>
                 <Progress
                   value={(row.completedBlocks / 5) * 100}
                   className="mt-3"
@@ -105,10 +114,10 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
         </div>
       ) : null}
       {rows.length > 0 ? (
-        <Card>
+        <Card className="motion-panel border-base-300 bg-base-100">
           <CardContent className="overflow-x-auto pt-6">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="text-muted-foreground">
+            <table className="table w-full min-w-[720px] text-sm">
+              <thead className="text-base-content/55">
                 <tr>
                   <th className="py-3">Rank</th>
                   <th>Username</th>
@@ -125,12 +134,16 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
                     key={row.attemptId}
                     className={row.rank === rank ? "bg-primary/10" : ""}
                   >
-                    <td className="py-3">{row.rank}</td>
-                    <td>{row.username}</td>
+                    <td className="font-semibold">#{row.rank}</td>
+                    <td className="font-medium">{row.username}</td>
                     <td>{row.correctCount}</td>
                     <td>{row.wrongCount}</td>
                     <td>{row.completedBlocks}/5</td>
-                    <td>{row.status}</td>
+                    <td>
+                      <span className="badge badge-ghost rounded-md">
+                        {row.status}
+                      </span>
+                    </td>
                     <td>{formatDuration(row.durationSeconds)}</td>
                   </tr>
                 ))}
