@@ -9,6 +9,7 @@ export async function evaluateSubmittedBlock(input: {
   attemptId: string;
   blockNumber: number;
   answers: Array<{ questionId: string; answer: string; submittedAt?: string }>;
+  finalStatus?: "ANSWERING" | "COMPLETED" | "EXPIRED";
 }) {
   const [attempt] = await db
     .select()
@@ -35,7 +36,7 @@ export async function evaluateSubmittedBlock(input: {
       blockResult: existing[0],
       submittedBlocks,
       nextBlock,
-      nextStatus: nextBlock ? "ANSWERING" : "COMPLETED",
+      nextStatus: input.finalStatus ?? (nextBlock ? "ANSWERING" : "COMPLETED"),
       nextQuestionIndex: nextBlock ? (nextBlock - 1) * QUESTIONS_PER_BLOCK : 60
     };
   }
@@ -113,6 +114,8 @@ export async function evaluateSubmittedBlock(input: {
   const submittedCount = submittedBlocks.length;
   const nextBlock = nextUnsubmittedBlock(submittedBlocks);
   const contestComplete = submittedCount === BLOCK_COUNT;
+  const finalStatus =
+    input.finalStatus ?? (contestComplete ? "COMPLETED" : "ANSWERING");
   const [insertedBlock] = await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(blockResults)
@@ -140,8 +143,11 @@ export async function evaluateSubmittedBlock(input: {
         currentQuestionIndex: contestComplete
           ? 60
           : ((nextBlock ?? 1) - 1) * QUESTIONS_PER_BLOCK,
-        status: contestComplete ? "COMPLETED" : "ANSWERING",
-        completedAt: contestComplete ? evaluatedAt : null,
+        status: finalStatus,
+        completedAt:
+          finalStatus === "COMPLETED" || finalStatus === "EXPIRED"
+            ? evaluatedAt
+            : null,
         updatedAt: evaluatedAt
       })
       .where(eq(attempts.id, input.attemptId));
@@ -153,11 +159,34 @@ export async function evaluateSubmittedBlock(input: {
     blockResult: insertedBlock,
     submittedBlocks,
     nextBlock,
-    nextStatus: contestComplete ? "COMPLETED" : "ANSWERING",
+    nextStatus: finalStatus,
     nextQuestionIndex: contestComplete
       ? 60
       : ((nextBlock ?? 1) - 1) * QUESTIONS_PER_BLOCK
   };
+}
+
+export async function expireAttemptIfNeeded(attemptId: string) {
+  const [attempt] = await db
+    .select()
+    .from(attempts)
+    .where(eq(attempts.id, attemptId))
+    .limit(1);
+  if (!attempt) return null;
+  if (attempt.status !== "ANSWERING") return attempt;
+  if (Date.now() <= attempt.expiresAt.getTime()) return attempt;
+
+  const completedAt = new Date();
+  const [expired] = await db
+    .update(attempts)
+    .set({
+      status: "EXPIRED",
+      completedAt,
+      updatedAt: completedAt
+    })
+    .where(eq(attempts.id, attemptId))
+    .returning();
+  return expired ?? attempt;
 }
 
 async function readSubmittedBlocks(attemptId: string) {

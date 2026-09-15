@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const blockSubmissionInputSchema = z.object({
+  autoSubmit: z.boolean().optional(),
   answers: z
     .array(
       z.object({

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { attempts } from "@/db/schema";
 import { requireOwnedAttempt } from "@/lib/api/authz";
+import { expireAttemptIfNeeded } from "@/lib/contest/grading";
 import { QUESTIONS_PER_BLOCK } from "@/lib/constants";
 import { jsonError } from "@/lib/utils";
 
@@ -13,14 +14,13 @@ export async function POST(
   const result = await requireOwnedAttempt(attemptId);
   if (!result.ok) return result.response;
 
-  if (result.attempt.status === "COMPLETED") {
+  const attempt = (await expireAttemptIfNeeded(attemptId)) ?? result.attempt;
+
+  if (attempt.status === "COMPLETED" || attempt.status === "EXPIRED") {
     return Response.json({
-      status: "COMPLETED",
-      completedBlocks: result.attempt.completedBlocks
+      status: attempt.status,
+      completedBlocks: attempt.completedBlocks
     });
-  }
-  if (result.attempt.status === "EXPIRED") {
-    return jsonError("Contest time has expired.", 409, "EXPIRED");
   }
 
   const completedAt = new Date();
@@ -29,14 +29,13 @@ export async function POST(
     .set({
       status: "COMPLETED",
       completedAt,
-      currentQuestionIndex:
-        result.attempt.completedBlocks * QUESTIONS_PER_BLOCK,
+      currentQuestionIndex: attempt.completedBlocks * QUESTIONS_PER_BLOCK,
       updatedAt: completedAt
     })
     .where(eq(attempts.id, attemptId));
 
   return Response.json({
     status: "COMPLETED",
-    completedBlocks: result.attempt.completedBlocks
+    completedBlocks: attempt.completedBlocks
   });
 }

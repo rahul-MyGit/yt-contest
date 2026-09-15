@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { attempts, blockResults } from "@/db/schema";
 import { requireOwnedAttempt } from "@/lib/api/authz";
+import { expireAttemptIfNeeded } from "@/lib/contest/grading";
 import { leaderboardScore } from "@/lib/contest/leaderboard";
 import { secondsBetween } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ export async function GET(
   const { attemptId } = await params;
   const result = await requireOwnedAttempt(attemptId);
   if (!result.ok) return result.response;
+  const attempt = (await expireAttemptIfNeeded(attemptId)) ?? result.attempt;
   const blocks = await db
     .select()
     .from(blockResults)
@@ -25,7 +27,7 @@ export async function GET(
       completedAt: attempts.completedAt
     })
     .from(attempts)
-    .where(eq(attempts.contestId, result.attempt.contestId));
+    .where(eq(attempts.contestId, attempt.contestId));
   const ranked = contestAttempts
     .map((attempt) => {
       const durationSeconds = secondsBetween(
@@ -46,14 +48,14 @@ export async function GET(
   const rank = ranked.findIndex((row) => row.attemptId === attemptId);
   return Response.json({
     attemptId,
-    status: result.attempt.status,
+    status: attempt.status,
     rank: rank >= 0 ? rank + 1 : null,
-    correctCount: result.attempt.correctCount,
-    wrongCount: result.attempt.wrongCount,
-    completedBlocks: result.attempt.completedBlocks,
+    correctCount: attempt.correctCount,
+    wrongCount: attempt.wrongCount,
+    completedBlocks: attempt.completedBlocks,
     durationSeconds: secondsBetween(
-      result.attempt.startedAt,
-      result.attempt.completedAt ?? new Date()
+      attempt.startedAt,
+      attempt.completedAt ?? new Date()
     ),
     blocks: blocks.map((block) => ({
       blockNumber: block.blockNumber,

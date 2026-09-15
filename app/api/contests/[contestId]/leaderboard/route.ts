@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { lt } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { attempts, users } from "@/db/schema";
@@ -17,6 +18,20 @@ export async function GET(
     Math.max(1, Number(searchParams.get("limit") ?? 50))
   );
   const start = (page - 1) * limit;
+  await db
+    .update(attempts)
+    .set({
+      status: "EXPIRED",
+      completedAt: new Date(),
+      updatedAt: new Date()
+    })
+    .where(
+      and(
+        eq(attempts.contestId, contestId),
+        eq(attempts.status, "ANSWERING"),
+        lt(attempts.expiresAt, new Date())
+      )
+    );
   const rowsFromDb = await db
     .select({
       attemptId: attempts.id,

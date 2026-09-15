@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import {
   ArrowLeft,
@@ -96,6 +96,7 @@ export function ContestClient() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   const [confirmingEnd, setConfirmingEnd] = useState(false);
+  const [autoSubmitted, setAutoSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [blockResult, setBlockResult] = useState<{
@@ -103,6 +104,7 @@ export function ContestClient() {
     wrong: number;
   } | null>(null);
   const now = useNow();
+  const autoSubmitRef = useRef<(() => void) | null>(null);
 
   const remaining = useMemo(() => {
     if (!attempt) return "";
@@ -209,7 +211,7 @@ export function ContestClient() {
     return nextSaved;
   }
 
-  async function submitBlock() {
+  async function submitBlock(options?: { autoSubmit?: boolean }) {
     if (!attempt || !activeBlock) return;
     const nextSaved = savedWithDrafts();
     setSaved(nextSaved);
@@ -223,6 +225,7 @@ export function ContestClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          autoSubmit: options?.autoSubmit,
           answers: activeQuestions()
             .filter((question) => {
               const answer = nextSaved.answers[question.id]?.trim();
@@ -255,6 +258,31 @@ export function ContestClient() {
     setAttempt(nextAttempt);
     hydrateLocalState(nextAttempt);
   }
+
+  autoSubmitRef.current = () => {
+    setAutoSubmitted(true);
+    void submitBlock({ autoSubmit: true });
+  };
+
+  useEffect(() => {
+    if (!attempt || !activeBlock || pending || autoSubmitted) return;
+    if (attempt.status !== "ANSWERING") return;
+    const milliseconds = new Date(attempt.expiresAt).getTime() - Date.now();
+    if (milliseconds > 0) {
+      const timeout = window.setTimeout(() => {
+        autoSubmitRef.current?.();
+      }, milliseconds);
+      return () => window.clearTimeout(timeout);
+    }
+    autoSubmitRef.current?.();
+  }, [
+    attempt?.attemptId,
+    attempt?.expiresAt,
+    attempt?.status,
+    activeBlock,
+    pending,
+    autoSubmitted
+  ]);
 
   async function endContest() {
     if (!attempt) return;
@@ -289,7 +317,11 @@ export function ContestClient() {
     return <ContestIntro pending={pending} error={error} onStart={start} />;
   }
 
-  if (!activeBlock || attempt.status === "COMPLETED") {
+  if (
+    !activeBlock ||
+    attempt.status === "COMPLETED" ||
+    attempt.status === "EXPIRED"
+  ) {
     return <FinalResult attemptId={attempt.attemptId} />;
   }
 
@@ -440,7 +472,9 @@ export function ContestClient() {
               </AlertDialog.Cancel>
               <AlertDialog.Action asChild>
                 <Button
-                  onClick={submitBlock}
+                  onClick={() => {
+                    void submitBlock();
+                  }}
                   className="bg-slate-950 text-white hover:bg-slate-800"
                 >
                   <Send className="h-4 w-4" />

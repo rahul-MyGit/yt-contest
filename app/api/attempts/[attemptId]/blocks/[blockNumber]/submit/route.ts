@@ -1,5 +1,5 @@
 import { getBlockQuestions, publicQuestion } from "@/data/questions";
-import { requireOwnedAttempt, verifyDeadline } from "@/lib/api/authz";
+import { requireOwnedAttempt } from "@/lib/api/authz";
 import { BLOCK_COUNT } from "@/lib/constants";
 import { evaluateSubmittedBlock } from "@/lib/contest/grading";
 import { blockSubmissionInputSchema } from "@/lib/contest/types";
@@ -25,14 +25,12 @@ export async function POST(
     );
   }
 
-  const deadlineError = verifyDeadline(
-    result.attempt.startedAt,
-    result.attempt.expiresAt
-  );
-  if (deadlineError) return deadlineError;
-
   const parsed = blockSubmissionInputSchema.safeParse(await request.json());
   if (!parsed.success) return jsonError("Invalid section submission payload.");
+  const expired = Date.now() > result.attempt.expiresAt.getTime();
+  if (expired && !parsed.data.autoSubmit) {
+    return jsonError("Contest time has expired.", 409, "EXPIRED");
+  }
 
   const blockQuestions = getBlockQuestions(blockNumber);
   const blockQuestionIds = new Set(
@@ -55,9 +53,11 @@ export async function POST(
   const evaluated = await evaluateSubmittedBlock({
     attemptId,
     blockNumber,
-    answers: parsed.data.answers
+    answers: parsed.data.answers,
+    finalStatus: expired ? "EXPIRED" : undefined
   });
-  const nextBlock = evaluated.nextBlock;
+  const nextBlock =
+    evaluated.nextStatus === "ANSWERING" ? evaluated.nextBlock : null;
   const sections = Array.from({ length: BLOCK_COUNT }, (_, index) => {
     const sectionBlockNumber = index + 1;
     return {
@@ -68,6 +68,7 @@ export async function POST(
 
   return Response.json({
     status: evaluated.nextStatus,
+    expired,
     blockNumber,
     blockResult: {
       correct: evaluated.blockResult.totalCorrect,

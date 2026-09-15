@@ -4,6 +4,7 @@ import { attempts, blockResults, users } from "@/db/schema";
 import { getBlockQuestions, publicQuestion } from "@/data/questions";
 import { env } from "@/lib/env";
 import { requireUser } from "@/lib/api/authz";
+import { expireAttemptIfNeeded } from "@/lib/contest/grading";
 import { jsonError } from "@/lib/utils";
 import { BLOCK_COUNT } from "@/lib/constants";
 
@@ -49,14 +50,18 @@ export async function POST() {
     )[0];
   if (!attempt)
     return jsonError("Unable to create attempt.", 500, "ATTEMPT_CREATE_FAILED");
+  const freshAttempt =
+    inserted.length > 0
+      ? attempt
+      : ((await expireAttemptIfNeeded(attempt.id)) ?? attempt);
 
   const submittedRows = await db
     .select({ blockNumber: blockResults.blockNumber })
     .from(blockResults)
-    .where(eq(blockResults.attemptId, attempt.id));
+    .where(eq(blockResults.attemptId, freshAttempt.id));
   const submittedBlocks = submittedRows.map((row) => row.blockNumber);
   const currentBlock =
-    attempt.status === "COMPLETED"
+    freshAttempt.status === "COMPLETED" || freshAttempt.status === "EXPIRED"
       ? null
       : (Array.from({ length: BLOCK_COUNT }, (_, index) => index + 1).find(
           (block) => !submittedBlocks.includes(block)
@@ -69,11 +74,11 @@ export async function POST() {
     };
   });
   return Response.json({
-    attemptId: attempt.id,
-    status: attempt.status,
-    startedAt: attempt.startedAt,
-    expiresAt: attempt.expiresAt,
-    completedBlocks: attempt.completedBlocks,
+    attemptId: freshAttempt.id,
+    status: freshAttempt.status,
+    startedAt: freshAttempt.startedAt,
+    expiresAt: freshAttempt.expiresAt,
+    completedBlocks: freshAttempt.completedBlocks,
     submittedBlocks,
     currentBlock,
     sections
