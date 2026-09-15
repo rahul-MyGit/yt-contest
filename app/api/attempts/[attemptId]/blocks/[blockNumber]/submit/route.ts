@@ -72,7 +72,9 @@ export async function POST(
     blockNumber,
     blockResult: {
       correct: evaluated.blockResult.totalCorrect,
-      wrong: evaluated.blockResult.totalWrong
+      wrong: evaluated.blockResult.totalWrong,
+      score: evaluated.blockResult.totalScore,
+      maxScore: evaluated.blockResult.maxScore
     },
     completedBlocks: evaluated.submittedBlocks.length,
     submittedBlocks: evaluated.submittedBlocks,

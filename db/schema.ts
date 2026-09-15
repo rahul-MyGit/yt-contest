@@ -124,6 +124,8 @@ export const attempts = pgTable(
     completedBlocks: integer("completed_blocks").default(0).notNull(),
     correctCount: integer("correct_count").default(0).notNull(),
     wrongCount: integer("wrong_count").default(0).notNull(),
+    score: integer("score").default(0).notNull(),
+    maxScore: integer("max_score").default(0).notNull(),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull()
   },
@@ -156,6 +158,8 @@ export const submissions = pgTable(
     selectedOptionId: text("selected_option_id"),
     answerText: text("answer_text"),
     isCorrect: boolean("is_correct").notNull(),
+    score: integer("score").default(0).notNull(),
+    maxScore: integer("max_score").default(1).notNull(),
     gradingStatus: gradingStatusEnum("grading_status").notNull(),
     gradingFeedback: text("grading_feedback"),
     submittedAt: timestamp("submitted_at", { mode: "date" }).notNull(),
@@ -187,6 +191,8 @@ export const blockResults = pgTable(
     subjectiveWrong: integer("subjective_wrong").notNull(),
     totalCorrect: integer("total_correct").notNull(),
     totalWrong: integer("total_wrong").notNull(),
+    totalScore: integer("total_score").default(0).notNull(),
+    maxScore: integer("max_score").default(20).notNull(),
     evaluatedAt: timestamp("evaluated_at", { mode: "date" }).notNull(),
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull()
   },

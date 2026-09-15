@@ -46,7 +46,7 @@ export function transitionAfterBlockCommit(blockNumber: number) {
 }
 
 export function absoluteLeaderboardScore(input: {
-  correctCount: number;
+  score: number;
   completedBlocks: number;
   durationSeconds: number;
 }) {
@@ -76,20 +76,28 @@ export function applyBlockCommit(input: {
   existingBlockResult: boolean;
   correctCount: number;
   wrongCount: number;
+  score: number;
+  maxScore: number;
   blockCorrect: number;
   blockWrong: number;
+  blockScore: number;
+  blockMaxScore: number;
 }) {
   if (input.existingBlockResult) {
     return {
       inserted: false,
       correctCount: input.correctCount,
-      wrongCount: input.wrongCount
+      wrongCount: input.wrongCount,
+      score: input.score,
+      maxScore: input.maxScore
     };
   }
   return {
     inserted: true,
     correctCount: input.correctCount + input.blockCorrect,
-    wrongCount: input.wrongCount + input.blockWrong
+    wrongCount: input.wrongCount + input.blockWrong,
+    score: input.score + input.blockScore,
+    maxScore: input.maxScore + input.blockMaxScore
   };
 }
 

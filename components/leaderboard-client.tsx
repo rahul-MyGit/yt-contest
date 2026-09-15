@@ -13,6 +13,8 @@ type Row = {
   username: string;
   correctCount: number;
   wrongCount: number;
+  score: number;
+  maxScore: number;
   completedBlocks: number;
   status: string;
   durationSeconds: number;
@@ -103,7 +105,9 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
                 <h2 className="text-xl font-semibold">{row.username}</h2>
               </CardHeader>
               <CardContent>
-                <p className="font-medium">{row.correctCount} correct</p>
+                <p className="font-medium">
+                  {row.score}/{row.maxScore} points
+                </p>
                 <Progress
                   value={(row.completedBlocks / 5) * 100}
                   className="mt-3"
@@ -121,8 +125,8 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
                 <tr>
                   <th className="py-3">Rank</th>
                   <th>Username</th>
-                  <th>Correct</th>
-                  <th>Wrong</th>
+                  <th>Score</th>
+                  <th>MCQ</th>
                   <th>Blocks</th>
                   <th>Status</th>
                   <th>Duration</th>
@@ -136,8 +140,10 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
                   >
                     <td className="font-semibold">#{row.rank}</td>
                     <td className="font-medium">{row.username}</td>
-                    <td>{row.correctCount}</td>
-                    <td>{row.wrongCount}</td>
+                    <td>
+                      {row.score}/{row.maxScore}
+                    </td>
+                    <td>{row.correctCount} correct</td>
                     <td>{row.completedBlocks}/5</td>
                     <td>
                       <span className="badge badge-ghost rounded-md">

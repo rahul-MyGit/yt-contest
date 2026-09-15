@@ -20,7 +20,7 @@ describe("grading helpers", () => {
           results: [
             {
               questionId: "q-11",
-              isCorrect: true,
+              score: 4,
               feedback: "Meets requirements."
             }
           ]
@@ -32,8 +32,8 @@ describe("grading helpers", () => {
       validateOpenRouterForExpectedIds(
         {
           results: [
-            { questionId: "q-11", isCorrect: true, feedback: "ok" },
-            { questionId: "q-11", isCorrect: false, feedback: "duplicate" }
+            { questionId: "q-11", score: 5, feedback: "ok" },
+            { questionId: "q-11", score: 0, feedback: "duplicate" }
           ]
         },
         ["q-11", "q-12"]
@@ -43,17 +43,17 @@ describe("grading helpers", () => {
 
   it("uses absolute leaderboard scores so retries overwrite instead of incrementing", () => {
     const first = absoluteLeaderboardScore({
-      correctCount: 10,
+      score: 10,
       completedBlocks: 2,
       durationSeconds: 500
     });
     const retry = absoluteLeaderboardScore({
-      correctCount: 10,
+      score: 10,
       completedBlocks: 2,
       durationSeconds: 500
     });
     const better = absoluteLeaderboardScore({
-      correctCount: 11,
+      score: 11,
       completedBlocks: 2,
       durationSeconds: 500
     });

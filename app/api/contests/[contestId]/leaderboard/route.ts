@@ -38,6 +38,8 @@ export async function GET(
       username: users.username,
       correctCount: attempts.correctCount,
       wrongCount: attempts.wrongCount,
+      score: attempts.score,
+      maxScore: attempts.maxScore,
       completedBlocks: attempts.completedBlocks,
       startedAt: attempts.startedAt,
       completedAt: attempts.completedAt,
@@ -55,21 +57,23 @@ export async function GET(
       return {
         ...row,
         durationSeconds,
-        score: leaderboardScore({
-          correctCount: row.correctCount,
+        leaderboardScore: leaderboardScore({
+          score: row.score,
           completedBlocks: row.completedBlocks,
           durationSeconds,
           completedAt: row.completedAt
         })
       };
     })
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.leaderboardScore - a.leaderboardScore);
   const rows = rankedRows.slice(start, start + limit).map((row, index) => ({
     rank: start + index + 1,
     attemptId: row.attemptId,
     username: row.username ?? "anonymous",
     correctCount: row.correctCount,
     wrongCount: row.wrongCount,
+    score: row.score,
+    maxScore: row.maxScore,
     completedBlocks: row.completedBlocks,
     status: row.status,
     durationSeconds: row.durationSeconds

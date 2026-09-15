@@ -7,7 +7,7 @@ export const openRouterResultSchema = z
     results: z.array(
       z.object({
         questionId: z.string(),
-        isCorrect: z.boolean(),
+        score: z.number().int().min(0).max(5),
         feedback: z.string().max(500)
       })
     )
@@ -33,7 +33,7 @@ export async function gradeSubjectiveWithOpenRouter(input: {
   if (nonEmpty.length === 0) {
     return expectedIds.map((questionId) => ({
       questionId,
-      isCorrect: false,
+      score: 0,
       feedback: "No answer submitted."
     }));
   }
@@ -58,7 +58,7 @@ export async function gradeSubjectiveWithOpenRouter(input: {
         {
           role: "system",
           content:
-            'You are a strict pass/fail technical contest grader. Return only JSON matching {"results":[{"questionId":"...","isCorrect":true,"feedback":"short"}]}. Grade using the rubrics and do not execute code.'
+            'You are a strict technical contest grader. Return only JSON matching {"results":[{"questionId":"...","score":0,"feedback":"short"}]}. Score each answer as an integer from 0 to 5 using the rubric. 5 means complete and correct, 4 means mostly correct with minor issues, 3 means correct approach but incomplete or buggy, 2 means partial understanding, 1 means minimal relevant attempt, 0 means missing, irrelevant, or wrong. Do not execute code.'
         },
         {
           role: "user",
@@ -91,7 +91,7 @@ export async function gradeSubjectiveWithOpenRouter(input: {
     const answer = answerById.get(questionId)?.trim() ?? "";
     return {
       questionId,
-      isCorrect: false,
+      score: 0,
       feedback: answer
         ? "Grading response was missing for this answer."
         : "No answer submitted."

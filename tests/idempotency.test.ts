@@ -12,19 +12,39 @@ describe("idempotent persistence rules", () => {
         existingBlockResult: false,
         correctCount: 8,
         wrongCount: 4,
+        score: 12,
+        maxScore: 20,
         blockCorrect: 9,
-        blockWrong: 3
+        blockWrong: 3,
+        blockScore: 16,
+        blockMaxScore: 20
       })
-    ).toEqual({ inserted: true, correctCount: 17, wrongCount: 7 });
+    ).toEqual({
+      inserted: true,
+      correctCount: 17,
+      wrongCount: 7,
+      score: 28,
+      maxScore: 40
+    });
     expect(
       applyBlockCommit({
         existingBlockResult: true,
         correctCount: 17,
         wrongCount: 7,
+        score: 28,
+        maxScore: 40,
         blockCorrect: 9,
-        blockWrong: 3
+        blockWrong: 3,
+        blockScore: 16,
+        blockMaxScore: 20
       })
-    ).toEqual({ inserted: false, correctCount: 17, wrongCount: 7 });
+    ).toEqual({
+      inserted: false,
+      correctCount: 17,
+      wrongCount: 7,
+      score: 28,
+      maxScore: 40
+    });
   });
 
   it("treats missing MCQ and subjective answers as incorrect", () => {

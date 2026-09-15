@@ -69,6 +69,8 @@ export async function evaluateSubmittedBlock(input: {
   let mcqWrong = 0;
   let subjectiveCorrect = 0;
   let subjectiveWrong = 0;
+  let totalScore = 0;
+  let maxScore = 0;
   const submissionRows = blockQuestions.map((question) => {
     const savedAnswer = answerMap.get(question.id);
     const answer = savedAnswer?.answer;
@@ -76,10 +78,19 @@ export async function evaluateSubmittedBlock(input: {
       ? new Date(savedAnswer.submittedAt)
       : evaluatedAt;
     const subjectiveResult = subjectiveById.get(question.id);
+    const questionMaxScore = question.maxScore;
+    const score =
+      question.type === "MCQ"
+        ? answer === question.correctOptionId
+          ? 1
+          : 0
+        : (subjectiveResult?.score ?? 0);
     const isCorrect =
       question.type === "MCQ"
         ? answer === question.correctOptionId
-        : Boolean(subjectiveResult?.isCorrect);
+        : score === questionMaxScore;
+    totalScore += score;
+    maxScore += questionMaxScore;
     if (question.type === "MCQ") {
       if (isCorrect) mcqCorrect += 1;
       else mcqWrong += 1;
@@ -97,6 +108,8 @@ export async function evaluateSubmittedBlock(input: {
       selectedOptionId: question.type === "MCQ" ? (answer ?? null) : null,
       answerText: question.type === "SUBJECTIVE" ? (answer ?? "") : null,
       isCorrect,
+      score,
+      maxScore: questionMaxScore,
       gradingStatus: isCorrect ? "CORRECT" : "WRONG",
       gradingFeedback:
         question.type === "SUBJECTIVE"
@@ -128,6 +141,8 @@ export async function evaluateSubmittedBlock(input: {
         subjectiveWrong,
         totalCorrect,
         totalWrong,
+        totalScore,
+        maxScore,
         evaluatedAt
       })
       .onConflictDoNothing()
@@ -139,6 +154,8 @@ export async function evaluateSubmittedBlock(input: {
       .set({
         correctCount: attempt.correctCount + totalCorrect,
         wrongCount: attempt.wrongCount + totalWrong,
+        score: attempt.score + totalScore,
+        maxScore: attempt.maxScore + maxScore,
         completedBlocks: submittedCount,
         currentQuestionIndex: contestComplete
           ? 60

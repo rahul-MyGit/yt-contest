@@ -22,6 +22,7 @@ export async function GET(
     .select({
       attemptId: attempts.id,
       correctCount: attempts.correctCount,
+      score: attempts.score,
       completedBlocks: attempts.completedBlocks,
       startedAt: attempts.startedAt,
       completedAt: attempts.completedAt
@@ -37,7 +38,7 @@ export async function GET(
       return {
         attemptId: attempt.attemptId,
         score: leaderboardScore({
-          correctCount: attempt.correctCount,
+          score: attempt.score,
           completedBlocks: attempt.completedBlocks,
           durationSeconds,
           completedAt: attempt.completedAt
@@ -52,6 +53,8 @@ export async function GET(
     rank: rank >= 0 ? rank + 1 : null,
     correctCount: attempt.correctCount,
     wrongCount: attempt.wrongCount,
+    score: attempt.score,
+    maxScore: attempt.maxScore,
     completedBlocks: attempt.completedBlocks,
     durationSeconds: secondsBetween(
       attempt.startedAt,
@@ -60,7 +63,9 @@ export async function GET(
     blocks: blocks.map((block) => ({
       blockNumber: block.blockNumber,
       correct: block.totalCorrect,
-      wrong: block.totalWrong
+      wrong: block.totalWrong,
+      score: block.totalScore,
+      maxScore: block.maxScore
     }))
   });
 }

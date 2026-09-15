@@ -15,6 +15,13 @@
       "when": 1789439105319,
       "tag": "0001_empty_lady_mastermind",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789466293303,
+      "tag": "0002_magical_unicorn",
+      "breakpoints": true
     }
   ]
 }

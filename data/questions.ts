@@ -82,7 +82,7 @@ function subjective(
     correctOptionId: null,
     explanation: null,
     gradingRubric,
-    maxScore: 1
+    maxScore: 5
   };
 }
 

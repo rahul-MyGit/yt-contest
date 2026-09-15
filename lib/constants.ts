@@ -16,6 +16,7 @@ export const CATEGORY_LABELS = {
 
 export const CONTEST_RULES = [
   "Each section contains 12 questions.",
+  "MCQs score 1 point each; coding answers score 0-5 points each.",
   "Saved answers stay in this browser until the section is submitted.",
   "Submitted sections cannot be edited.",
   "The server deadline is authoritative and cannot be reset."

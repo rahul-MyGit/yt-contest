@@ -9,7 +9,7 @@ Production-ready Next.js App Router contest platform for a 90-minute, 60-questio
 - Auth.js Google OAuth uses the Drizzle adapter and database sessions.
 - Neon PostgreSQL stores durable users, attempts, user submissions, block results, contests, and leaderboard data.
 - The question bank lives in `data/questions.ts`; API routes serialize public question fields without answer keys or rubrics.
-- OpenRouter grades the two subjective/code answers in each block with Zod-validated structured JSON.
+- OpenRouter grades the two subjective/code answers in each block with Zod-validated integer scores.
 
 ## Local Setup
 
@@ -44,7 +44,7 @@ The migrations include Auth.js tables, username uniqueness through `lower(userna
 
 ## OpenRouter
 
-Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`. The section submit API sends both subjective answers in one low-temperature request and validates exactly two results before persistence.
+Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`. The section submit API sends subjective answers in one low-temperature request and validates integer `0..5` scores before persistence.
 
 ## Contest Flow
 
@@ -52,7 +52,8 @@ Attempt statuses: `ANSWERING`, `GRADING`, `COMPLETED`, `EXPIRED`.
 
 - Participants can open any unsubmitted section and answer its 12 questions in any order.
 - In-progress answers are kept in React state and localStorage, with green/saved, blue/unsaved draft, and gray/empty progress states.
-- Submitting a section auto-saves non-empty drafts, grades that section, stores selected MCQ options/code answers, correctness, feedback, and timestamps in Neon, then locks that section.
+- Submitting a section auto-saves non-empty drafts, grades that section, stores selected MCQ options/code answers, scores, feedback, and timestamps in Neon, then locks that section.
+- MCQs score 1 point each. Subjective/code questions score 0-5 points each, making every section worth 20 points and the full contest worth 100 points.
 - The frontend auto-submits the active local section when the 90-minute timer expires. If the browser is closed, the backend expires the attempt on the next start/result/leaderboard request and only already-submitted sections count.
 - Users can end the contest manually; this locks the attempt and only submitted sections count.
 

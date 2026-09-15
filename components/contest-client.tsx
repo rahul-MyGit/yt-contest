@@ -70,7 +70,12 @@ type BlockSubmitPayload = {
 
 type BlockSubmitResult = {
   status: AttemptPayload["status"];
-  blockResult: { correct: number; wrong: number };
+  blockResult: {
+    correct: number;
+    wrong: number;
+    score: number;
+    maxScore: number;
+  };
   completedBlocks: number;
   submittedBlocks: number[];
   nextBlock: number | null;
@@ -86,9 +91,17 @@ type FinalResultPayload = {
   rank: number | null;
   correctCount: number;
   wrongCount: number;
+  score: number;
+  maxScore: number;
   completedBlocks: number;
   durationSeconds: number;
-  blocks: Array<{ blockNumber: number; correct: number; wrong: number }>;
+  blocks: Array<{
+    blockNumber: number;
+    correct: number;
+    wrong: number;
+    score: number;
+    maxScore: number;
+  }>;
 };
 
 function storageKey(attemptId: string, blockNumber: number) {
@@ -185,6 +198,8 @@ export function ContestClient() {
   const [blockResult, setBlockResult] = useState<{
     correct: number;
     wrong: number;
+    score: number;
+    maxScore: number;
   } | null>(null);
   const now = useNow();
   const autoSubmitRef = useRef<(() => void) | null>(null);
@@ -479,8 +494,7 @@ export function ContestClient() {
           />
           {blockResult ? (
             <p className="alert alert-success mt-4 rounded-md py-3 text-sm">
-              Last section: {blockResult.correct} correct, {blockResult.wrong}{" "}
-              wrong.
+              Last section: {blockResult.score}/{blockResult.maxScore} points.
             </p>
           ) : null}
         </section>
@@ -909,12 +923,14 @@ function FinalResult({ attemptId }: { attemptId: string }) {
                 </p>
               </div>
               <div className="stat rounded-md border border-base-300 bg-base-200/70 p-4">
-                <p className="stat-title text-sm">Correct</p>
-                <p className="stat-value text-2xl">{result.correctCount}</p>
+                <p className="stat-title text-sm">Score</p>
+                <p className="stat-value text-2xl">
+                  {result.score}/{result.maxScore}
+                </p>
               </div>
               <div className="stat rounded-md border border-base-300 bg-base-200/70 p-4">
-                <p className="stat-title text-sm">Wrong</p>
-                <p className="stat-value text-2xl">{result.wrongCount}</p>
+                <p className="stat-title text-sm">MCQ correct</p>
+                <p className="stat-value text-2xl">{result.correctCount}</p>
               </div>
               <div className="stat rounded-md border border-base-300 bg-base-200/70 p-4">
                 <p className="stat-title text-sm">Duration</p>
@@ -931,7 +947,7 @@ function FinalResult({ attemptId }: { attemptId: string }) {
                 >
                   <p className="font-semibold">Section {block.blockNumber}</p>
                   <p className="text-muted-foreground">
-                    {block.correct} correct · {block.wrong} wrong
+                    {block.score}/{block.maxScore} points
                   </p>
                 </div>
               ))}
