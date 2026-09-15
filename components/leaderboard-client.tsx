@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { formatDuration } from "@/lib/format";
 
+const CONTEST_MAX_SCORE = 100;
+
 type Row = {
   rank: number;
   attemptId: string;
@@ -102,7 +104,7 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
               </CardHeader>
               <CardContent>
                 <p className="font-medium">
-                  {row.score}/{row.maxScore || 100} points
+                  {row.score}/{CONTEST_MAX_SCORE} points
                 </p>
                 <p className="mt-2 text-sm text-base-content/60">
                   {row.status} · {formatDuration(row.durationSeconds)}
@@ -134,7 +136,7 @@ export function LeaderboardClient({ contestId }: { contestId: string }) {
                     <td className="font-semibold">#{row.rank}</td>
                     <td className="font-medium">{row.username}</td>
                     <td>
-                      {row.score}/{row.maxScore || 100}
+                      {row.score}/{CONTEST_MAX_SCORE}
                     </td>
                     <td>
                       <span className="badge badge-ghost rounded-md">
